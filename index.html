@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bimafy Marine Insurance Premium Calculator</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" id="brandMark"></div>
+      <div class="brand-text">
+        <div class="brand-name">Marine Insurance Calculator</div>
+        <div class="brand-sub">Based on the Bangladesh Marine Tariff, effective 13.01.2020 (IDRA)</div>
+      </div>
+    </div>
+    <button id="resetBtn" class="btn btn-ghost">Reset</button>
+  </header>
+
+  <main class="layout">
+    <!-- ============================= INPUT PANEL ============================= -->
+    <section class="panel inputs" aria-label="Shipment details">
+
+      <details class="field-group quote-meta">
+        <summary class="field-label">Quotation details (optional — for the downloadable quote)</summary>
+        <div class="quote-meta-fields">
+          <div>
+            <label class="field-label small">Assured / Client name</label>
+            <input id="quoteAssuredName" class="field-control" type="text" placeholder="e.g. ABC Trading Ltd." />
+          </div>
+          <div>
+            <label class="field-label small">Shipment / cargo description</label>
+            <input id="quoteCargoDesc" class="field-control" type="text" placeholder="e.g. 1x40ft container, Chittagong to Dhaka" />
+          </div>
+          <div>
+            <label class="field-label small">Prepared by</label>
+            <input id="quotePreparedBy" class="field-control" type="text" placeholder="Your name" />
+          </div>
+        </div>
+      </details>
+
+      <div class="field-group">
+        <label class="field-label">1. What are you insuring?</label>
+        <select id="businessType" class="field-control"></select>
+        <p id="businessTypeScope" class="field-help"></p>
+      </div>
+
+      <div id="modeGroup" class="field-group hidden">
+        <label class="field-label">2. Mode of transit</label>
+        <select id="modeSelect" class="field-control"></select>
+      </div>
+
+      <div id="scheduleGroup" class="field-group hidden">
+        <label class="field-label" id="scheduleLabel">3. Rate schedule / category</label>
+        <select id="scheduleSelect" class="field-control"></select>
+      </div>
+
+      <div id="coverTypeGroup" class="field-group hidden">
+        <label class="field-label">4. Cover type</label>
+        <div id="coverTypeRadios" class="radio-row"></div>
+      </div>
+
+      <div id="itemGroup" class="field-group hidden">
+        <label class="field-label" id="itemLabel">5. Commodity / item</label>
+        <select id="itemSelect" class="field-control"></select>
+        <p id="itemNote" class="field-help"></p>
+      </div>
+
+      <div id="coverGroup" class="field-group hidden">
+        <label class="field-label" id="coverLabel">6. Cover option</label>
+        <div id="coverRadios" class="radio-col"></div>
+      </div>
+
+      <!-- Inland Hull custom fields -->
+      <div id="hullGroup" class="field-group hidden"></div>
+
+      <!-- Shut-out cargo custom fields -->
+      <div id="shutOutGroup" class="field-group hidden"></div>
+
+      <div id="sumInsuredGroup" class="field-group hidden">
+        <label class="field-label" id="sumInsuredLabel">Sum Insured (Tk.)</label>
+        <input id="sumInsured" class="field-control" type="number" min="0" step="any" placeholder="e.g. 5000000" />
+      </div>
+
+      <div id="modifiersGroup" class="field-group hidden">
+        <label class="field-label">Optional modifiers</label>
+        <div class="modifiers">
+
+          <label class="checkbox-row" id="onDeckRow">
+            <input type="checkbox" id="onDeckCheck" />
+            <span>On-deck cargo (non-containerized, non-motor-vehicle) — doubles the rate</span>
+          </label>
+
+          <label class="checkbox-row" id="vesselAgeRow">
+            <input type="checkbox" id="vesselAgeCheck" />
+            <span>Vessel over 15 years old (non-liner) — apply age surcharge</span>
+          </label>
+          <select id="vesselAgeBand" class="field-control hidden"></select>
+
+          <label class="checkbox-row" id="warSrccRow">
+            <input type="checkbox" id="warSrccCheck" />
+            <span>Add War, Strikes, Riot &amp; Civil Commotion (SRCC) cover</span>
+          </label>
+          <div id="warSrccRateRow" class="hidden">
+            <label class="field-label small">War/SRCC rate (%) — editable, confirm with underwriting</label>
+            <input id="warSrccRate" class="field-control" type="number" min="0" step="0.001" />
+          </div>
+
+          <label class="checkbox-row" id="extensionRow">
+            <input type="checkbox" id="extensionCheck" />
+            <span id="extensionLabel">Extend cover beyond the standard period</span>
+          </label>
+          <select id="extensionPeriods" class="field-control hidden"></select>
+
+        </div>
+      </div>
+
+      <div id="taxGroup" class="field-group hidden">
+        <label class="field-label">Stamp duty &amp; VAT (on Gross Premium)</label>
+        <div class="tax-row">
+          <div>
+            <label class="field-label small">Stamp Duty %</label>
+            <input id="stampDutyPct" class="field-control" type="number" min="0" step="0.01" />
+          </div>
+          <div>
+            <label class="field-label small">VAT %</label>
+            <input id="vatPct" class="field-control" type="number" min="0" step="0.01" />
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============================= RESULTS PANEL ============================= -->
+    <section class="panel results" aria-label="Premium calculation results">
+      <div id="resultsEmpty" class="empty-state">
+        <p>Fill in the shipment details on the left.</p>
+        <p class="muted">Your recommended premium and required documents will appear here.</p>
+      </div>
+
+      <div id="resultsContent" class="hidden">
+        <h2 class="results-title">Premium Breakdown</h2>
+        <table class="breakdown-table" id="breakdownTable"></table>
+
+        <div class="total-box">
+          <span>Total Payable</span>
+          <strong id="totalPayable">Tk. 0</strong>
+        </div>
+
+        <div class="quote-actions">
+          <button id="downloadQuotePdfBtn" class="btn btn-primary" type="button">🖨 Print / Save Quotation as PDF</button>
+          <button id="downloadQuoteHtmlBtn" class="btn btn-secondary" type="button">⬇ Download Quotation (.html)</button>
+        </div>
+
+        <div id="warningsBox" class="warnings-box hidden"></div>
+
+        <h2 class="results-title">Recommended Documents</h2>
+        <ul class="docs-list" id="docsList"></ul>
+
+        <p class="disclaimer" id="disclaimerText"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span id="tariffMeta"></span>
+  </footer>
+
+<script src="data/tariff-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
