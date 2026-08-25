@@ -23,7 +23,13 @@
     "stampDuty": {
       "pct": 0,
       "editable": true,
-      "note": "Per Stamp Act 1899 (as amended); recoverable from the Assured; calculated on Gross Premium. No fixed % is stated in this tariff — enter Bimafy's current applicable stamp duty rate."
+      "slab": {
+        "baseAmount": 20,
+        "baseThreshold": 100000,
+        "incrementAmount": 10,
+        "incrementBlock": 100000
+      },
+      "note": "Recoverable from the Assured. This tariff's own general rules just say 'per the Stamp Act 1899, calculated on Gross Premium' without a figure. The calculator instead defaults to the actual Schedule I (Policy of Insurance — sea insurance) ad-valorem slab: Tk.20 up to a policy value (Sum Insured) of Tk.1,00,000, plus Tk.10 for every additional Tk.1,00,000 or part thereof — corroborated against the current official Schedule I (as amended by the Finance Act 2022) via web search in Aug 2026, though the primary government PDF itself could not be directly fetched to confirm verbatim. A flat-%-of-premium mode is also offered as a manual override."
     },
     "vat": {
       "pct": 15,
@@ -918,9 +924,25 @@
                 {
                   "label": "ICC-C",
                   "value": 0.08
+                },
+                {
+                  "label": "ICC-B+ND",
+                  "value": 0.12
+                },
+                {
+                  "label": "ICC-B+TPND",
+                  "value": 0.14
+                },
+                {
+                  "label": "ICC-C+ND",
+                  "value": 0.1
+                },
+                {
+                  "label": "ICC-C+TPND",
+                  "value": 0.11
                 }
               ],
-              "note": "Additional ND/TPND combination rates exist in the source (~0.10–0.14%) but the exact column mapping was not recoverable — confirm with underwriting if wider cover is needed."
+              "confidence": "verified"
             },
             {
               "no": "2",
@@ -937,8 +959,25 @@
                 {
                   "label": "ICC-C",
                   "value": 0.09
+                },
+                {
+                  "label": "ICC-B+ND",
+                  "value": 0.15
+                },
+                {
+                  "label": "ICC-B+TPND",
+                  "value": 0.18
+                },
+                {
+                  "label": "ICC-C+ND",
+                  "value": 0.12
+                },
+                {
+                  "label": "ICC-C+TPND",
+                  "value": 0.13
                 }
-              ]
+              ],
+              "confidence": "verified"
             },
             {
               "no": "3",
@@ -955,8 +994,25 @@
                 {
                   "label": "ICC-C",
                   "value": 0.08
+                },
+                {
+                  "label": "ICC-B+ND",
+                  "value": 0.12
+                },
+                {
+                  "label": "ICC-B+TPND",
+                  "value": 0.14
+                },
+                {
+                  "label": "ICC-C+ND",
+                  "value": 0.1
+                },
+                {
+                  "label": "ICC-C+TPND",
+                  "value": 0.11
                 }
-              ]
+              ],
+              "confidence": "verified"
             },
             {
               "no": "4",
@@ -1009,9 +1065,17 @@
                 {
                   "label": "ICC-C",
                   "value": 0.3
+                },
+                {
+                  "label": "ND",
+                  "value": 0.18
+                },
+                {
+                  "label": "TPND",
+                  "value": 0.29
                 }
               ],
-              "note": "Two additional figures (0.18, 0.29) appear in source without a clear column label."
+              "confidence": "verified"
             },
             {
               "no": "6",
@@ -1424,8 +1488,18 @@
                 {
                   "label": "ICC-C",
                   "value": 0.27
+                },
+                {
+                  "label": "ICC-B+TPND",
+                  "value": 0.49
+                },
+                {
+                  "label": "ICC-C+TPND",
+                  "value": 0.38
                 }
-              ]
+              ],
+              "confidence": "verified",
+              "note": "Cross-checked against a second independent transcription (Aug 2026) — corrected: the B+TPND/C+TPND combo rates belong to this row, not the '1% excess' row below."
             },
             {
               "no": "12",
@@ -1434,17 +1508,9 @@
                 {
                   "label": "ICC-A",
                   "value": 0.54
-                },
-                {
-                  "label": "ICC-B",
-                  "value": 0.49
-                },
-                {
-                  "label": "ICC-C",
-                  "value": 0.38
                 }
               ],
-              "confidence": "reconstructed"
+              "confidence": "verified"
             },
             {
               "no": "12",
@@ -1454,7 +1520,8 @@
                   "label": "ICC-A",
                   "value": 0.43
                 }
-              ]
+              ],
+              "confidence": "verified"
             },
             {
               "no": "12",
@@ -1464,7 +1531,8 @@
                   "label": "ICC-A",
                   "value": 0.32
                 }
-              ]
+              ],
+              "confidence": "verified"
             },
             {
               "no": "13",
@@ -1951,14 +2019,14 @@
               "cover": [
                 {
                   "label": "Risk only",
-                  "value": 0.08
+                  "value": 0.8
                 },
                 {
                   "label": "All Risks",
                   "value": 0.15
                 }
               ],
-              "note": "All Risks with 1% excess of EEL. ('0.08' reconstructed from a matching duplicate table elsewhere in the tariff; source figure printed as '0.8' appears to be an OCR/typo error.)",
+              "note": "UNRESOLVED: the source tariff prints the Risk-only rate as '0.8%', which is illogical (higher than the 0.15% All-Risks rate — Risk-only should always be cheaper than All-Risks, as in every other row of this table). A second, independently-prepared transcription of this tariff also shows '0.8%', so this is not a one-off OCR slip — it may be a genuine error in the printed tariff itself. The corresponding domestic-inland rubber-goods rate elsewhere in this file reads 0.08%/0.15%, which is the logically consistent pair and the likely intended figure here too — but neither source resolves it definitively. Confirm with IDRA/the Central Rating Committee before quoting this specific item.",
               "confidence": "reconstructed"
             },
             {

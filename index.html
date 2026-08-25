@@ -63,7 +63,11 @@
 
       <div id="itemGroup" class="field-group hidden">
         <label class="field-label" id="itemLabel">5. Commodity / item</label>
-        <select id="itemSelect" class="field-control"></select>
+        <div class="combo-wrap">
+          <input id="itemSearchInput" class="field-control" type="text" placeholder="Type to search, or click to see all…" autocomplete="off" />
+          <div id="itemSearchDropdown" class="combo-dropdown hidden"></div>
+        </div>
+        <select id="itemSelect" class="field-control hidden"></select>
         <p id="itemNote" class="field-help"></p>
       </div>
 
@@ -78,9 +82,28 @@
       <!-- Shut-out cargo custom fields -->
       <div id="shutOutGroup" class="field-group hidden"></div>
 
+      <details id="invoiceGroup" class="field-group quote-meta hidden">
+        <summary class="field-label">Proforma invoice (optional — upload to view alongside while you enter the value)</summary>
+        <div class="quote-meta-fields">
+          <input id="invoiceUpload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+          <p class="field-help">Nothing is uploaded anywhere — the file stays on this PC and is only shown in your browser so you can read the figures off it. We don't auto-extract the value (see the calculator's README for why) — read the invoice total and type it into Sum Insured below.</p>
+          <div id="invoicePreviewWrap" class="invoice-preview hidden">
+            <div class="invoice-preview-bar">
+              <span id="invoiceFileName"></span>
+              <button type="button" id="invoiceRemoveBtn" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;">Remove</button>
+            </div>
+            <div id="invoicePreviewBody"></div>
+          </div>
+        </div>
+      </details>
+
       <div id="sumInsuredGroup" class="field-group hidden">
         <label class="field-label" id="sumInsuredLabel">Sum Insured (Tk.)</label>
         <input id="sumInsured" class="field-control" type="number" min="0" step="any" placeholder="e.g. 5000000" />
+        <p class="field-help">
+          Converting from a foreign-currency invoice?
+          <a href="https://www.bb.org.bd/en/index.php/econdata/exchangerate" target="_blank" rel="noopener">Check today's rate on the Bangladesh Bank website ↗</a>
+        </p>
       </div>
 
       <div id="modifiersGroup" class="field-group hidden">
@@ -117,9 +140,16 @@
       </div>
 
       <div id="taxGroup" class="field-group hidden">
-        <label class="field-label">Stamp duty &amp; VAT (on Gross Premium)</label>
+        <label class="field-label">Stamp Duty &amp; VAT</label>
+        <div class="field-group" style="margin-bottom:10px;">
+          <label class="field-label small">Stamp Duty basis</label>
+          <div id="stampModeRadios" class="radio-row">
+            <label class="radio-chip"><input type="radio" name="stampMode" id="stampModeSlab" value="slab" checked><span>Stamp Act 1899 slab (Tk.20 up to Tk.1,00,000; +Tk.10 per additional Tk.1,00,000 or part, on Sum Insured)</span></label>
+            <label class="radio-chip"><input type="radio" name="stampMode" id="stampModeFlat" value="flat"><span>Custom flat % of Gross Premium</span></label>
+          </div>
+        </div>
         <div class="tax-row">
-          <div>
+          <div id="stampFlatPctWrap" class="hidden">
             <label class="field-label small">Stamp Duty %</label>
             <input id="stampDutyPct" class="field-control" type="number" min="0" step="0.01" />
           </div>

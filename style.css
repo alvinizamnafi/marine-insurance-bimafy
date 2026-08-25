@@ -75,6 +75,42 @@ body {
 .quote-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
 .quote-actions .btn { padding: 10px 14px; font-size: 13px; }
 
+/* Searchable commodity combobox */
+.combo-wrap { position: relative; }
+.combo-dropdown {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0; right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(16,24,40,0.14);
+}
+.combo-option {
+  padding: 9px 12px;
+  font-size: 13.5px;
+  cursor: pointer;
+  border-bottom: 1px solid #f1f3f6;
+}
+.combo-option:last-child { border-bottom: none; }
+.combo-option:hover, .combo-option.active { background: var(--teal-light); }
+.combo-empty { padding: 10px 12px; font-size: 13px; color: var(--muted); }
+
+/* Proforma invoice preview */
+.invoice-preview { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.invoice-preview-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 10px; background: #f4f6f9; font-size: 12.5px; color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.invoice-preview-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#invoicePreviewBody { max-height: 420px; overflow: auto; background: #eceff3; display: flex; justify-content: center; }
+#invoicePreviewBody img { max-width: 100%; display: block; }
+#invoicePreviewBody iframe { width: 100%; height: 420px; border: 0; }
+
 .layout {
   display: grid;
   grid-template-columns: minmax(320px, 460px) 1fr;

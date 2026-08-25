@@ -94,6 +94,11 @@
     return "Tk. " + n.toLocaleString("en-BD", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
   }
   function fmtPct(n) { return (Math.round(n * 1000) / 1000) + "%"; }
+  function showValueInputs(show) {
+    $("sumInsuredGroup").classList.toggle("hidden", !show);
+    $("modifiersGroup").classList.toggle("hidden", !show);
+    $("invoiceGroup").classList.toggle("hidden", !show);
+  }
   function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   function currentBusinessType() { return BUSINESS_TYPES.find((b) => b.key === state.businessKey); }
@@ -166,6 +171,58 @@
 
     $("downloadQuotePdfBtn").addEventListener("click", () => openQuotationForPrint());
     $("downloadQuoteHtmlBtn").addEventListener("click", () => downloadQuotationHtml());
+
+    // Searchable commodity combobox (see syncItemCombo / renderItemDropdown)
+    const searchInput = $("itemSearchInput");
+    searchInput.addEventListener("focus", () => renderItemDropdown(searchInput.value));
+    searchInput.addEventListener("input", () => renderItemDropdown(searchInput.value));
+    searchInput.addEventListener("keydown", (e) => {
+      const options = [...$("itemSearchDropdown").querySelectorAll(".combo-option")];
+      if (e.key === "ArrowDown") { e.preventDefault(); if (!options.length) return; comboActiveIndex = Math.min(comboActiveIndex + 1, options.length - 1); highlightCombo(options); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (!options.length) return; comboActiveIndex = Math.max(comboActiveIndex - 1, 0); highlightCombo(options); }
+      else if (e.key === "Enter") { e.preventDefault(); if (comboActiveIndex >= 0 && options[comboActiveIndex]) options[comboActiveIndex].dispatchEvent(new Event("mousedown")); }
+      else if (e.key === "Escape") { closeItemDropdown(); searchInput.blur(); }
+    });
+    searchInput.addEventListener("blur", () => { setTimeout(closeItemDropdown, 150); });
+
+    // Stamp Duty basis toggle (Stamp Act 1899 slab vs custom flat %)
+    $("stampModeSlab").addEventListener("change", updateStampModeUI);
+    $("stampModeFlat").addEventListener("change", updateStampModeUI);
+    updateStampModeUI();
+
+    // Proforma invoice upload — local preview only, nothing is sent anywhere
+    $("invoiceUpload").addEventListener("change", onInvoiceFileChosen);
+    $("invoiceRemoveBtn").addEventListener("click", clearInvoicePreview);
+  }
+
+  function updateStampModeUI() {
+    const isFlat = $("stampModeFlat").checked;
+    $("stampFlatPctWrap").classList.toggle("hidden", !isFlat);
+    recompute();
+  }
+
+  let invoiceObjectUrl = null;
+  function onInvoiceFileChosen() {
+    const file = $("invoiceUpload").files[0];
+    if (!file) return;
+    if (invoiceObjectUrl) URL.revokeObjectURL(invoiceObjectUrl);
+    invoiceObjectUrl = URL.createObjectURL(file);
+    $("invoiceFileName").textContent = file.name;
+    const body = $("invoicePreviewBody");
+    clear(body);
+    if (file.type === "application/pdf") {
+      body.appendChild(el("iframe", null)).src = invoiceObjectUrl;
+    } else {
+      const img = el("img"); img.src = invoiceObjectUrl; img.alt = file.name;
+      body.appendChild(img);
+    }
+    $("invoicePreviewWrap").classList.remove("hidden");
+  }
+  function clearInvoicePreview() {
+    $("invoiceUpload").value = "";
+    if (invoiceObjectUrl) { URL.revokeObjectURL(invoiceObjectUrl); invoiceObjectUrl = null; }
+    clear($("invoicePreviewBody"));
+    $("invoicePreviewWrap").classList.add("hidden");
   }
 
   // ---------------------------------------------------------------------
@@ -305,6 +362,7 @@
 
   function onImportWaterborneCoverTypeChange() {
     hideDownstream(4);
+    showValueInputs(true);
     if (state.coverType === "ICC-A") {
       const rows = D.sections.importWaterborne.schedules.standard.schedule1A;
       const sel = $("itemSelect");
@@ -322,6 +380,7 @@
         state.iwItemIndex = sel.value === "" ? null : Number(sel.value);
         recompute();
       };
+      syncItemCombo();
     } else {
       // flat ICC-B / ICC-C — no commodity dependency for rating
       $("itemGroup").classList.add("hidden");
@@ -345,6 +404,57 @@
     $("itemLabel").textContent = "5. Commodity / item";
     $("itemGroup").classList.remove("hidden");
     sel.value = "";
+    syncItemCombo();
+  }
+
+  // ---------------------------------------------------------------------
+  // SEARCHABLE COMMODITY COMBOBOX — a visible search-as-you-type layer over
+  // the underlying (hidden) #itemSelect, so long commodity lists (60-70+
+  // rows) can be typed to filter rather than scrolled blindly. Selecting an
+  // option sets #itemSelect's value and dispatches a real 'change' event, so
+  // all the existing onItemChange logic keeps working untouched.
+  // ---------------------------------------------------------------------
+  let comboOptions = [];
+  let comboActiveIndex = -1;
+
+  function syncItemCombo() {
+    const sel = $("itemSelect");
+    comboOptions = [...sel.options].filter((o) => o.value !== "").map((o) => ({ value: o.value, label: o.textContent }));
+    $("itemSearchInput").value = "";
+    closeItemDropdown();
+  }
+
+  function renderItemDropdown(filterText) {
+    const dd = $("itemSearchDropdown");
+    clear(dd);
+    const q = (filterText || "").trim().toLowerCase();
+    const matches = q ? comboOptions.filter((o) => o.label.toLowerCase().includes(q)) : comboOptions;
+    comboActiveIndex = -1;
+    if (!matches.length) {
+      dd.appendChild(el("div", "combo-empty", comboOptions.length ? "No matching items" : "No options available"));
+    } else {
+      matches.forEach((opt) => {
+        const row = el("div", "combo-option", escapeHtml(opt.label));
+        row.addEventListener("mousedown", (e) => { e.preventDefault(); selectItemCombo(opt); });
+        dd.appendChild(row);
+      });
+    }
+    dd.classList.remove("hidden");
+  }
+
+  function closeItemDropdown() { $("itemSearchDropdown").classList.add("hidden"); }
+
+  function highlightCombo(options) {
+    options.forEach((o, i) => o.classList.toggle("active", i === comboActiveIndex));
+    if (options[comboActiveIndex]) options[comboActiveIndex].scrollIntoView({ block: "nearest" });
+  }
+
+  function selectItemCombo(opt) {
+    $("itemSearchInput").value = opt.label;
+    const sel = $("itemSelect");
+    sel.value = opt.value;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    closeItemDropdown();
   }
 
   function getCurrentRows() {
@@ -358,6 +468,12 @@
   }
 
   function onItemChange() {
+    // The Import-Waterborne "standard" schedule's ICC-A commodity picker has its own
+    // dedicated handler (sel.onchange, set in onImportWaterborneCoverTypeChange) since
+    // it drives the Schedule 1A composite-rate calc rather than a plain cover-option list.
+    // Both listeners fire on the same <select>'s 'change' event, so bail out here to avoid
+    // this generic handler running (and erroring) against schedule1A's row shape.
+    if (currentKind() === "importWaterborneComposite" && state.scheduleKey === "standard") return;
     const idx = $("itemSelect").value;
     state.itemIndex = idx === "" ? null : Number(idx);
     state.coverIndex = null;
@@ -382,8 +498,7 @@
           state.coverIndex = i;
           [...wrap.querySelectorAll(".radio-chip")].forEach((c) => c.classList.remove("selected"));
           chip.classList.add("selected");
-          $("sumInsuredGroup").classList.remove("hidden");
-          $("modifiersGroup").classList.remove("hidden");
+          showValueInputs(true);
           recompute();
         });
         wrap.appendChild(chip);
@@ -393,14 +508,12 @@
     } else if (row.flatRatePct !== undefined) {
       $("coverGroup").classList.add("hidden");
       state.coverIndex = "flat";
-      $("sumInsuredGroup").classList.remove("hidden");
-      $("modifiersGroup").classList.remove("hidden");
+      showValueInputs(true);
       recompute();
     } else {
       // no rate available (e.g. Specie by Road)
       $("coverGroup").classList.add("hidden");
-      $("sumInsuredGroup").classList.add("hidden");
-      $("modifiersGroup").classList.add("hidden");
+      showValueInputs(false);
       showEmptyResultsWithMessage("No fixed tariff rate for this option — this risk must be referred to the Central Rating Committee (IDRA) for terms.");
     }
   }
@@ -458,7 +571,7 @@
     if (fromLevel <= 2) { $("scheduleGroup").classList.add("hidden"); $("coverTypeGroup").classList.add("hidden"); }
     if (fromLevel <= 3) { $("itemGroup").classList.add("hidden"); }
     if (fromLevel <= 4) { $("coverGroup").classList.add("hidden"); }
-    if (fromLevel <= 5) { $("sumInsuredGroup").classList.add("hidden"); $("modifiersGroup").classList.add("hidden"); }
+    if (fromLevel <= 5) { showValueInputs(false); }
     $("hullGroup").classList.add("hidden");
     $("shutOutGroup").classList.add("hidden");
     $("taxGroup").classList.add("hidden");
@@ -479,6 +592,25 @@
   function getSumInsured() {
     const v = parseFloat($("sumInsured").value);
     return isFinite(v) && v > 0 ? v : null;
+  }
+
+  // Stamp Act 1899 (Schedule I, Policy of Insurance — sea insurance clause): Tk.20 up to
+  // a policy value of Tk.1,00,000, plus Tk.10 for every additional Tk.1,00,000 or part
+  // thereof of the remaining policy value. "Policy value" = Sum Insured. Independently
+  // corroborated against the current official Schedule I (as last amended by the Finance
+  // Act 2022) — see README for sourcing notes. Toggle to a flat % of Gross Premium instead
+  // if you have a different applicable basis.
+  function stampActSlabDuty(policyValue) {
+    const pv = policyValue || 0;
+    if (pv <= 100000) return 20;
+    return 20 + 10 * Math.ceil((pv - 100000) / 100000);
+  }
+  function computeStampDuty(policyValue, grossPremium) {
+    if ($("stampModeSlab").checked) {
+      return { amount: stampActSlabDuty(policyValue), label: "Stamp Duty (Stamp Act 1899 slab, on Sum Insured)" };
+    }
+    const pct = parseFloat($("stampDutyPct").value) || 0;
+    return { amount: grossPremium * pct / 100, label: `Stamp Duty (${pct}%)` };
   }
 
   function computeStandardCargo(kind) {
@@ -578,9 +710,9 @@
     }
 
     const grossPremium = marinePremium + warPremium;
-    const stampDutyPct = parseFloat($("stampDutyPct").value) || 0;
+    const stampDutyInfo = computeStampDuty(sumInsured, grossPremium);
+    const stampDuty = stampDutyInfo.amount;
     const vatPct = parseFloat($("vatPct").value) || 0;
-    const stampDuty = grossPremium * stampDutyPct / 100;
     const vat = grossPremium * vatPct / 100;
     const total = grossPremium + stampDuty + vat;
 
@@ -599,7 +731,7 @@
       effectiveRatePct: ratePct,
       marinePremium, minApplied, minPremium,
       warPremium, warRatePct,
-      grossPremium, stampDutyPct, stampDuty, vatPct, vat, total,
+      grossPremium, stampDutyLabel: stampDutyInfo.label, stampDuty, vatPct, vat, total,
       warnings,
       docKeys: computeDocKeys(itemLabel),
       selectionSummary
@@ -669,8 +801,7 @@
     wrap.appendChild(periodsWrap);
 
     wrap.classList.remove("hidden");
-    $("sumInsuredGroup").classList.add("hidden");
-    $("modifiersGroup").classList.add("hidden");
+    showValueInputs(false);
 
     function toggle() { periodsWrap.classList.toggle("hidden", sel.value !== "storage"); computeShutOut(); }
     sel.addEventListener("change", toggle);
@@ -693,9 +824,9 @@
     const premium = si * effectiveRatePct / 100;
 
     const lines = [{ label: rule.item, sub: `${rule.ratePctOfOriginal}% of original rate (${origRate}%)${periods > 1 ? ` × ${periods} periods` : ""}`, pct: effectiveRatePct }];
-    const stampDutyPct = parseFloat($("stampDutyPct").value) || 0;
+    const stampDutyInfo = computeStampDuty(si, premium);
+    const stampDuty = stampDutyInfo.amount;
     const vatPct = parseFloat($("vatPct").value) || 0;
-    const stampDuty = premium * stampDutyPct / 100;
     const vat = premium * vatPct / 100;
     const total = premium + stampDuty + vat;
 
@@ -703,7 +834,7 @@
       lines, effectiveRatePct,
       marinePremium: premium, minApplied: false, minPremium: 0,
       warPremium: 0, warRatePct: 0,
-      grossPremium: premium, stampDutyPct, stampDuty, vatPct, vat, total,
+      grossPremium: premium, stampDutyLabel: stampDutyInfo.label, stampDuty, vatPct, vat, total,
       warnings: [rule.note, D.sections.shutOutCargo.note].filter(Boolean),
       docKeys: ["common", "shutOutCargo"],
       selectionSummary: `Shut-Out Cargo — ${rule.item}`
@@ -747,8 +878,7 @@
     wrap.appendChild(extras);
 
     wrap.classList.remove("hidden");
-    $("sumInsuredGroup").classList.add("hidden");
-    $("modifiersGroup").classList.add("hidden");
+    showValueInputs(false);
 
     function renderBody() {
       clear(body);
@@ -943,9 +1073,9 @@
 
     warnings.unshift(`Compulsory deductible: ${H.compulsoryDeductible.pct}% of Sum Insured, minimum ${fmtMoneyFlat(H.compulsoryDeductible.minAmount)} per claim (excl. Total Loss/CTL) — this reduces claim payouts, not the premium shown here.`);
 
-    const stampDutyPct = parseFloat($("stampDutyPct").value) || 0;
+    const stampDutyInfo = computeStampDuty(si, premium);
+    const stampDuty = stampDutyInfo.amount;
     const vatPct = parseFloat($("vatPct").value) || 0;
-    const stampDuty = premium * stampDutyPct / 100;
     const vat = premium * vatPct / 100;
     const total = premium + stampDuty + vat;
 
@@ -953,7 +1083,7 @@
       lines, effectiveRatePct,
       marinePremium: premium, minApplied: false, minPremium: 0,
       warPremium: 0, warRatePct: 0,
-      grossPremium: premium, stampDutyPct, stampDuty, vatPct, vat, total,
+      grossPremium: premium, stampDutyLabel: stampDutyInfo.label, stampDuty, vatPct, vat, total,
       warnings,
       docKeys: ["common", "inlandHull"],
       selectionSummary: `Inland Vessel Hull — ${label}`
@@ -1015,7 +1145,7 @@
     addRow("Marine premium" + (r.minApplied ? ` (minimum premium Tk.${r.minPremium} applied)` : ""), r.marinePremium);
     if (r.warPremium > 0) addRow(`War/SRCC premium (@ ${fmtPct(r.warRatePct)})`, r.warPremium);
     addRow("Gross Premium", r.grossPremium, "subtotal");
-    addRow(`Stamp Duty (${r.stampDutyPct}%)`, r.stampDuty);
+    addRow(r.stampDutyLabel, r.stampDuty);
     addRow(`VAT (${r.vatPct}%)`, r.vat);
 
     $("totalPayable").textContent = fmtMoney(r.total);
@@ -1068,7 +1198,7 @@
       [r.minApplied ? `Marine premium (min. premium Tk.${r.minPremium} applied)` : "Marine premium", fmtMoney(r.marinePremium)],
       r.warPremium > 0 ? [`War/SRCC premium (@ ${fmtPct(r.warRatePct)})`, fmtMoney(r.warPremium)] : null,
       ["Gross Premium", fmtMoney(r.grossPremium)],
-      [`Stamp Duty (${r.stampDutyPct}%)`, fmtMoney(r.stampDuty)],
+      [r.stampDutyLabel, fmtMoney(r.stampDuty)],
       [`VAT (${r.vatPct}%)`, fmtMoney(r.vat)]
     ].filter(Boolean).map(([l, v], i) => `<tr class="${i === 2 && r.warPremium > 0 ? "" : (l === "Gross Premium" ? "subtotal" : "")}"><td>${escapeHtml(l)}</td><td class="amt">${escapeHtml(v)}</td></tr>`).join("");
 
