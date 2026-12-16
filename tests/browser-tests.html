@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Marine Calculator Tests</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 20px; color: #1c2a3a; background: #fff; }
+  h1 { font-size: 18px; }
+  .pass { color: #0a7d4f; } .fail { color: #b3261e; font-weight: 600; }
+  li { margin-bottom: 4px; font-size: 13px; }
+  #summary { font-size: 15px; font-weight: 700; margin: 10px 0; }
+  iframe { width: 1024px; height: 700px; border: 1px solid #ccc; margin-top: 16px; max-width: 100%; }
+</style>
+</head>
+<body>
+<h1>Marine calculator: page, stamp duty &amp; quotation tests</h1>
+<p>Loads the real calculator below, fills it in and checks the results. Serve the calculator folder over http (e.g. <code>python -m http.server</code>) and open <code>/tests/browser-tests.html</code>.</p>
+<div id="summary">Running…</div>
+<ul id="results"></ul>
+<iframe id="app" src="../index.html"></iframe>
+
+<script>
+(function () {
+  const results = [];
+  function check(name, ok, detail) { results.push({ name, ok: !!ok, detail: detail || "" }); }
+
+  function run() {
+    const w = document.getElementById("app").contentWindow;
+    const d = w.document;
+    const $ = (id) => d.getElementById(id);
+    const fire = (el, t) => el.dispatchEvent(new w.Event(t, { bubbles: true }));
+    const setValue = (id, v) => { const e = $(id); e.value = v; fire(e, "input"); fire(e, "change"); };
+    const setCheck = (id, v) => { const e = $(id); e.checked = v; fire(e, "change"); };
+    const shownTotal = () => parseFloat($("totalPayable").textContent.replace(/^Tk\.\s*/, "").replace(/,/g, ""));
+    const M = w.__marineCalc;
+
+    // ---- Import by sea, machinery, Tk value, no uplift ----
+    d.querySelectorAll("#quickChips .chip")[0].click();
+    setCheck("chkUplift", false);
+    [
+      { si: 100000, stamp: 20, label: "1,00,000" },
+      { si: 100001, stamp: 30, label: "1,00,001" },
+      { si: 50000000, stamp: 5010, label: "5,00,00,000" }
+    ].forEach((c) => {
+      setValue("invoiceAmount", String(c.si));
+      const r = M.compute();
+      check(`SI ${c.label}: stamp duty is Tk ${c.stamp}`, r.stamp === c.stamp, `got ${r.stamp}`);
+      check(`SI ${c.label}: total = net premium + VAT (stamp not added)`, Math.abs(r.total - (r.netPremium + r.vat)) < 1e-9, `total ${r.total}`);
+      check(`SI ${c.label}: displayed total matches`, Math.abs(shownTotal() - r.total) < 0.01, `shown ${shownTotal()}`);
+      const fn = $("stampFootnote");
+      check(`SI ${c.label}: footnote shown`, !fn.classList.contains("hidden") && fn.textContent === r.stampNote && /not included in the total/.test(fn.textContent), fn.textContent);
+      check(`SI ${c.label}: no stamp line in the breakdown`, !/stamp/i.test($("breakdownTable").textContent), "");
+      const qd = new DOMParser().parseFromString(M.quotationHTML(r), "text/html");
+      const last = qd.body.lastElementChild;
+      check(`SI ${c.label}: stamp footnote is the last item of the quotation`, last && last.id === "quoteStampFootnote" && last.textContent === r.stampNote, last ? last.outerHTML.slice(0, 60) : "");
+      check(`SI ${c.label}: no stamp line in the quotation tables`, !/stamp/i.test(Array.from(qd.querySelectorAll("table")).map((t) => t.textContent).join(" ")), "");
+    });
+
+    // ---- Machinery ICC-A on Tk 10 lakh = 1.28% ----
+    setValue("invoiceAmount", "1000000");
+    let r = M.compute();
+    check("Machinery ICC-A on Tk 10,00,000 → net premium Tk 12,800", Math.abs(r.netPremium - 12800) < 1e-6, r.netPremium);
+    check("Three cover cards (ICC-A/B/C), ICC-A preselected", d.querySelectorAll("#coverCards .card").length === 3 && d.querySelector("#coverCards .card.selected").dataset.key === "0", "");
+
+    // ---- Foreign currency + 10% ----
+    setValue("currencySelect", "USD"); setValue("invoiceAmount", "50000"); setValue("fxRate", "122"); setCheck("chkUplift", true);
+    check("USD 50,000 × 122 + 10% → sum insured Tk 67,10,000", M.sumInsured() === 6710000, M.sumInsured());
+    check("Sum insured box shows lakh grouping", $("siTotalAmount").textContent === "Tk. 67,10,000", $("siTotalAmount").textContent);
+    setValue("fxRate", "");
+    check("No exchange rate → no price, asks for the rate", !$("resultsEmpty").classList.contains("hidden") && /exchange rate/i.test($("resultsEmpty").textContent), "");
+    setValue("currencySelect", "BDT"); setCheck("chkUplift", false); setValue("invoiceAmount", "1000000");
+
+    // ---- Extras ----
+    setCheck("chkWar", true); setValue("warRate", "0.05");
+    r = M.compute();
+    check("War & SRCC adds 0.05%", Math.abs(r.netPremium - 13300) < 1e-6, r.netPremium);
+    setCheck("chkOnDeck", true);
+    check("On deck doubles the marine rate", Math.abs(M.compute().netPremium - 26100) < 1e-6, M.compute().netPremium);
+    setCheck("chkWar", false); setCheck("chkOnDeck", false);
+
+    // ---- Minimum premium ----
+    setValue("invoiceAmount", "50000");
+    d.querySelector('#coverCards .card[data-key="2"]').click(); // ICC-C 0.30% → Tk 150
+    r = M.compute();
+    check("Minimum premium Tk 500 on a single-shipment policy", r.netPremium === 500 && r.lines.some((l) => l.key === "min"), r.netPremium);
+    setValue("policyType", "declaration");
+    check("Open-policy declaration minimum is Tk 100", Math.abs(M.compute().netPremium - 150) < 1e-6, M.compute().netPremium);
+    setValue("policyType", "specific");
+
+    // ---- Journey switch ----
+    M.setJourney("inlandRoad");
+    check("Inland journey hides war and ship questions", $("warCard").classList.contains("hidden") && $("shipCard").classList.contains("hidden"), "");
+    check("Inland journey clears the goods choice", !M.state().itemId && $("resultsContent").classList.contains("hidden"), "");
+
+    // ---- Hull ----
+    M.setJourney("hull");
+    setValue("invoiceAmount", "10000000");
+    r = M.compute();
+    check("Hull: steel powered vessel up to 10 years, TLO 1.58% → Tk 1,58,000", Math.abs(r.netPremium - 158000) < 1e-6, r.netPremium);
+
+    // ---- Empty sum insured ----
+    M.setJourney("importSea");
+    d.querySelectorAll("#quickChips .chip")[0].click();
+    setValue("invoiceAmount", "");
+    check("Empty sum insured: no price and no footnote", $("resultsContent").classList.contains("hidden"), "");
+
+    const ul = document.getElementById("results");
+    results.forEach((t) => {
+      const li = document.createElement("li");
+      li.className = t.ok ? "pass" : "fail";
+      li.textContent = (t.ok ? "✔ " : "✘ ") + t.name + (t.ok || !t.detail ? "" : ` (${t.detail})`);
+      ul.appendChild(li);
+    });
+    const failed = results.filter((t) => !t.ok).length;
+    const s = document.getElementById("summary");
+    s.textContent = failed ? `${failed} of ${results.length} tests FAILED` : `All ${results.length} tests passed`;
+    s.className = failed ? "fail" : "pass";
+    window.__testResults = { total: results.length, failed, results };
+  }
+
+  document.getElementById("app").addEventListener("load", () => setTimeout(run, 300));
+})();
+</script>
+</body>
+</html>

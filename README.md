@@ -1,159 +1,64 @@
 # Bimafy Marine Insurance Premium Calculator
 
-A local, no-server-needed calculator for pricing Marine insurance policies under the
-**Bangladesh Marine Tariff (effective 13.01.2020, IDRA)**. Covers Import (Waterborne /
-Landborne / Airborne), Export, Jute & Jute Goods, Tea, Domestic Inland Transit (Rail/Road
-and Waterborne), Bullion/Specie/Securities/Jewellery, Shut-Out Cargo, and Inland Vessel
-Hull — the whole tariff, not just cargo import.
+Open `index.html` in any browser (double-click). No server or internet needed.
 
-## How to run it
+Prices marine insurance from the **Bangladesh Marine Tariff (effective 13.01.2020, IDRA)**: imports and exports by sea, air and land, inland transit by road, rail and river, jute, tea, bullion and jewellery, shut-out cargo, and inland vessel hull.
 
-Just double-click **`index.html`**. No install, no server, no internet connection needed.
-(The tariff data is loaded as a `<script>` tag rather than fetched, specifically so this
-works from a plain double-click without hitting browser CORS restrictions on local files.)
+## How a user gets a price
+Four plain questions. Only steps 2 and 3 must be answered; 1 and 4 start on the most common answer.
+1. **Where are the goods going?** Import by sea / air / land, export by sea / air / land, within Bangladesh by road or rail, or by river. "Something else" covers gold & jewellery, shut-out cargo and insuring a boat or vessel.
+2. **What are you shipping?** One-tap buttons for that journey (machinery, garment factory, electronics, frozen fish…) or a search across every tariff schedule that prices it. Some buttons ask one follow-up question in plain words, e.g. "Is the factory a BGMEA, BKMEA, BTMA or SME member?" or "In bags or loose in the ship's hold?", which picks the right tariff schedule.
+3. **How much is it worth?** Invoice value in Tk or a foreign currency (type in the exchange rate; there is a link to Bangladesh Bank's rate page). "Add 10%" is ticked for imports and exports because banks usually insure L/C shipments at invoice value + 10%. The sum insured is shown with lakh/crore commas and in words.
+4. **What should it be covered against?** Cards built from the covers the tariff offers for those goods, in plain words, each with its rate, a rough premium and an (i) with what it covers. The widest cover (ICC-A / All Risks) is preselected. Under "Click to add…": war & strikes (SRCC), extra days of cover, goods on deck, and the age of the ship.
+
+**More options** holds the quotation details, the policy type (single shipment, minimum Tk 500, or a declaration under an open policy, minimum Tk 100), a proforma invoice viewer (the file never leaves the computer) and VAT.
+
+The results show the total, how it is worked out, conditions from the tariff, and the documents usually needed. "Print / Save Quotation as PDF" and "Download Quotation (.html)" produce a Bimafy-branded quote (valid 15 days).
 
 ## Files
+- `index.html`, `style.css`, `app.js`: the calculator page
+- `data/tariff-data.js`: all tariff rates (as a JS object, so double-clicking works without a server). Edit rates here. `data/tariff-data.json` is a reference copy that the page does not load; keep it in step if you edit rates.
+- `data/simple-mode-data.js`: the plain-language layer: journeys and which tariff schedules price each one, quick-pick buttons and follow-up questions, search synonyms, currencies, (i) texts
+- `lib/marine-core.js`: all the rating maths (item lists, cover names, cargo / hull / shut-out premium, minimum premium, stamp duty, totals). Shared by the page and the tests
+- `tests/`: `node --test "tests/*.test.js"` for the rating core; open `tests/browser-tests.html` over http for the page and quotation checks
 
-| File | Purpose |
-|---|---|
-| `index.html` | Page structure / the calculator form |
-| `style.css` | Styling |
-| `app.js` | The calculation engine + all UI wiring |
-| `data/tariff-data.js` | **The tariff data**, as a JS object (`TARIFF_DATA`) — this is what the app actually loads |
-| `data/tariff-data.json` | The same data as pure JSON, for reference or editing in any JSON-aware tool/spreadsheet importer. **Not loaded by the app** — if you edit the tariff, edit `tariff-data.js` (keep both in sync, or regenerate the `.json` from it) |
+## How the premium is built
+| Part | Rate source | Applied on |
+|---|---|---|
+| Marine cover | The tariff row for the goods and journey, and the chosen clause (ICC-A/B/C, ± ND/TPND, All Risks, Risk only…). Import by sea general cargo: ICC-A = 0.45% + the commodity's Schedule 1A loadings; ICC-B 0.45%, ICC-C 0.30% | Sum insured |
+| Goods on deck | Rate × 2 (not for containers or cars, which have their own on-deck rate) | Sum insured |
+| Older ship | Institute Classification Clause loading, 16–30 years (one representative column, see Known limits); over 30 years is referred | Sum insured |
+| Extra days of cover | Import: +0.25% per 15 days (max 30). Inland: +25% of the tariff rate per 7 days (max 2 weeks) | Sum insured |
+| War & SRCC (optional) | Placeholder 0.05%, editable | Sum insured |
+| Minimum premium | Tk 500 per policy, Tk 100 per open-policy declaration (General Rules), on the whole premium | Net premium |
+| VAT | 15% (editable) | Net premium |
+| **Total payable** | Net premium + VAT | — |
+| Stamp duty (footnote only, **not** in the total) | Tk 20 up to Tk 1,00,000 sum insured + Tk 10 per further Tk 1,00,000 or part. Config: `STAMP_DUTY` in `lib/marine-core.js` | Per policy |
 
-## Downloading a quotation
+**Inland hull:** steel vessels by type, age and cover (TLO or TC Hull), 0.25% a year over 30 years (TC not over 40, refer over 45); wooden boats by age and value band (TLO only). Then claims-ratio loading, +20% for voyages to India, short-period scale, and fleet discount (5% from 5 vessels to 20% from 51). Compulsory deductible 1% (min Tk 1,00,000) is shown as a note.
 
-Once a premium is calculated, two buttons appear under "Total Payable":
+**Shut-out cargo:** 50% of the original rate for the return trip by lighter/barge, or 20% per two weeks in storage.
 
-- **🖨 Print / Save Quotation as PDF** — opens a Bimafy-branded, print-ready quotation
-  (assured name, cover selected, premium breakdown, required documents, signature lines)
-  and triggers your browser's print dialog. Choose **"Microsoft Print to PDF"** (or "Save
-  as PDF") as the printer to get a real PDF file.
-- **⬇ Download Quotation (.html)** — saves the same document as a standalone `.html` file
-  instead, for when pop-ups are blocked or you'd rather email/archive it as-is (it still
-  opens print-ready if you open it later).
+## Known limits
+Flagged with ⚠ in the search and as a note on the quote. Check these against the printed tariff before relying on them:
+- **War & SRCC:** the country-by-country Schedule 83 could not be read from the scanned tariff, so a single editable rate is used.
+- **Vessel age loading:** the schedule has five cargo columns; one representative column is used.
+- **Wooden non-powered boats:** the table was damaged; a mid-range rate is used.
+- **Inland chemicals (items 6a–6f) and tea legs:** pairing of rates was reconstructed.
+- **Import by land, "Raw and/or Rubber goods":** the tariff prints Risk-only 0.8% vs All Risks 0.15%, which looks like a printing error (0.08% likely). Printed figure kept and flagged.
+- **Stamp duty rule:** carried over from the earlier calculator; still to be checked against the official Stamp Act Schedule I.
+- Bulk cargo not listed in Schedule 1D, specie by road, and anything else the tariff refers to the Central Rating Committee: use "Can't find it? Enter a rate manually".
 
-The optional **"Quotation details"** panel at the top of the form (Assured/Client name,
-Shipment description, Prepared by) feeds into the quotation header — it doesn't affect the
-premium calculation itself. A quotation reference number and a 15-day validity date are
-generated automatically.
+Bimafy's earlier cross-check (Aug 2026) of the Import schedules against an independent transcription found two discrepancies, both fixed in `tariff-data.js` (Rice & Wheat bulk combination rates; the rubber-goods figure above).
 
-## Finding a commodity fast
+## Publishing on GitHub Pages
+The calculator is a plain static site, so GitHub Pages can host it for free.
+1. Push this folder to the `main` branch of the GitHub repository (`index.html` must be at the top level).
+2. On GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main`, folder `/ (root)` → Save**.
+3. After a minute the calculator is live at `https://<github-user>.github.io/<repository-name>/`. Each new push to `main` updates it.
 
-The "Commodity / item" field (5) is a type-to-search box, not a plain dropdown — click it to
-see the full scrollable list, or start typing to filter (e.g. "cement", "frozen") across the
-current schedule's items. Arrow keys + Enter work too.
+Anyone with the link can open a GitHub Pages site, and the repository must be public on a free GitHub plan.
 
-## Converting a foreign-currency invoice value
-
-Under "Sum Insured" there's a link to the Bangladesh Bank exchange-rate page, opened in a new
-tab, so you can look up today's rate without leaving the calculator. This is a link, not an
-integration — Bangladesh Bank doesn't publish a free machine-readable rate feed, so pulling
-rates in automatically would mean either scraping their site (fragile, breaks silently) or a
-paid FX-data subscription. A link costs nothing and never goes stale.
-
-## Proforma invoice upload
-
-The "Proforma invoice" panel (above Sum Insured) lets you pick a PDF or image and view it
-inline while you fill in the calculator — nothing is uploaded anywhere, the file only ever
-exists as a local object URL in your own browser tab.
-
-It does **not** auto-read the invoice total for you. That's a deliberate low-cost choice:
-- A real invoice-reading feature needs either (a) a free client-side OCR library (e.g.
-  Tesseract.js), which is workable but frequently misreads which number is *the* total on a
-  freeform invoice layout — you'd still have to double-check every figure it picks, or
-  (b) a paid AI/OCR API call, which is accurate but means an ongoing per-document cost, a
-  live internet connection, and (since this tool has no backend) exposing an API key in the
-  browser — not appropriate for a locally-run tool.
-- View-and-manually-enter has neither cost.
-
-If accuracy becomes worth the tradeoff later, Tesseract.js is the natural next step and can
-be added without changing anything else here — ask and it can be wired in as an opt-in
-"try to read the total" button that still leaves the figure editable.
-
-## Stamp Duty
-
-Two modes, chosen under "Stamp Duty & VAT":
-
-- **Stamp Act 1899 slab (default)** — Tk.20 for a policy value (Sum Insured) up to
-  Tk.1,00,000, plus Tk.10 for every additional Tk.1,00,000 or part thereof. This is computed
-  automatically from Sum Insured; see `generalRules.stampDuty.slab` in the data file. This
-  figure was supplied by Bimafy and independently corroborated by web search against the
-  current official Schedule I of the Stamp Act (as last amended by the Finance Act 2022) —
-  the primary government PDF itself could not be directly fetched to quote verbatim (the
-  bdlaws.minlaw.gov.bd domain refused the fetch), so treat this as *well-corroborated*, not
-  *primary-source-verified*. Worth a final check against the actual Schedule I PDF when
-  convenient.
-- **Custom flat %** — the original behavior: a flat percentage of Gross Premium, for cases
-  where the slab doesn't apply or you have a different figure to use.
-
-## Editing / extending the tariff data
-
-Every rate table lives in `data/tariff-data.js`. It's plain, JSON-shaped data (numbers,
-strings, arrays, objects) — no logic — so you can hand-edit it without touching `app.js`,
-as long as you keep the same shape:
-
-- A commodity/item row usually looks like:
-  `{ item: "...", cover: [ { label: "ICC-A", value: 0.45 }, ... ] }` — `value` is a
-  **percent** (0.45 means 0.45%).
-- Rows with one all-inclusive rate use `{ item: "...", flatRatePct: 0.60 }` instead of `cover`.
-- Any row/table with `"confidence": "reconstructed"` means the source tariff document's
-  table was OCR-damaged at that point and the figure was inferred logically rather than
-  read cleanly — **re-check these against the printed tariff book** before relying on them
-  for a real quotation. Search the file for `"reconstructed"` to find all of them.
-- `generalRules.stampDuty.pct` and `generalRules.vat.pct` are **not** fixed by the tariff
-  itself — they're just pre-filled defaults in the calculator (editable per-quote in the UI
-  too). Update the defaults here if Bimafy's applicable rates change.
-- `warSrcc.defaultRatePct` is a **placeholder** flat rate — the tariff's real War/Strikes/
-  Riot/Civil-Commotion schedule is a full country-by-country table (Schedule 83) that could
-  not be reliably read from the source document (see disclaimer below). Treat any War/SRCC
-  premium this tool produces as indicative only.
-
-## Known gaps (be aware before quoting off these)
-
-The source `Marine tariff.docx` is an OCR'd scan and several tables were damaged in ways
-that lost their column structure. These are flagged with `"confidence": "reconstructed"`
-in the data and with a ⚠ in the UI:
-
-- The full War & SRCC country/route rate schedule (Schedule 83) — replaced with a single
-  editable flat rate.
-- The Institute Classification Clause vessel-age loading schedule — simplified to one
-  representative column instead of its original 5 cargo-category columns.
-- The non-powered wooden Inland Hull rate table (age/value cells couldn't be reliably
-  mapped — an approximate range is shown instead).
-- One Import-Landborne rate ("Raw and/or Rubber goods", Rail/Lorry Risk-only): the source
-  tariff itself prints "0.8%", which is inconsistent with every other row in that table
-  (Risk-only should be cheaper than All-Risks, not ~5x more) — flagged in the data and UI
-  rather than silently corrected. See below.
-
-Everything else (all Import Waterborne schedules 1/1A/1B/1C/1D/1E, Import Landborne/Airborne,
-Export by Ship/Air/Land — all 73+33 commodity rows, Inland Tariff, Inland Waterborne,
-Specie, Jute, Shut-Out Cargo, and Inland Hull) was read cleanly from the source.
-
-## Cross-check against independent sources (Aug 2026)
-
-Bimafy has several older tariff-digitization spreadsheets from an earlier attempt at this
-task, in `...\Downloads\Thinkpad X1 Carbon Files\Random Files\Marine Insurance Calculator\`
-(moved there since this calculator was first built — same source folder, new location).
-`Marine_Tariff_Tables_WORKFILE.xlsx` in particular is a clean, human-prepared re-transcription
-of the Import side of the tariff (Schedules 1/1A/1B/1C/1D/1E, Rail, Air, WSRCC).
-
-Every figure in it was checked cell-by-cell against this calculator's data. Result: **near-total
-agreement** — only two real discrepancies found, both now fixed:
-
-1. **Import Bulk Shipment, Rice & Wheat ("without any excess" row)** — the ICC-B+TPND (0.49%)
-   and ICC-C+TPND (0.38%) combination rates were attached to the wrong sub-row in this
-   calculator; corrected to belong to the "without any excess" row per the independent source.
-2. **Import Landborne "Raw and/or Rubber goods"** — see the Known Gaps note above; the
-   independent source shows the same "0.8%" figure, so this is very likely a genuine error in
-   the *printed tariff itself* rather than a one-off OCR slip, and is now flagged rather than
-   silently guessed at.
-
-As a bonus, several previously-uncertain combination rates (Telecom Equipment, TV Channel
-Machinery, Radio/TV/Freeze/AC — Schedule 1C) were confirmed and filled in from the same source.
-
-The Export Tariff (by Ship) wasn't covered by that workfile, but every item was re-checked
-directly against a second, independent read of the original docx and matched with no
-discrepancies. Sections beyond Import/Export (Inland, Specie, Tea, Jute, Hull) were not
-independently cross-checked this round.
+## Testing locally
+- Unit tests: `node --test "tests/*.test.js"` from this folder.
+- Browser tests: from this folder run `python -m http.server 8766`, then open `http://localhost:8766/tests/browser-tests.html`. In the Claude desktop browser pane, start the `marine-calc` server from `../.claude/launch.json`.
