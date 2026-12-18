@@ -25,12 +25,12 @@ The results show the total, how it is worked out, conditions from the tariff, an
 - `tests/`: `node --test "tests/*.test.js"` for the rating core and the Bengali coverage; open `tests/browser-tests.html` over http for the page, both languages and the quotation
 
 ## English and বাংলা
-The **English | বাংলা** switch at the top right shows the whole calculator in Bengali: questions, buttons, covers, the price breakdown, conditions, documents and the printed quotation. Prices and numbers are identical in both, and numbers stay in 0-9 digits.
+The **English | বাংলা** switch at the top right shows the whole calculator in Bengali: questions, buttons, covers, the price breakdown, conditions, documents and the printed quotation. Prices and numbers are identical in both. Numbers stay in 0-9 digits, except the sum insured written out in words, which uses Bengali digits (৬৭ লাখ ১০ হাজার টাকা).
 - Every visit opens in English. The choice then lasts until the browser tab is closed, so "Start over" keeps it.
 - A link that opens straight in Bengali: add `?lang=bn` to the address, e.g. `https://<github-user>.github.io/<repository-name>/?lang=bn`.
 - Stays in English on purpose: the official tariff item names (e.g. "Machinery, spare parts & accessories…"), clause codes (ICC-A, TPND), "Tk." and the quotation dates. Typing Bengali words in the search box works (সিমেন্ট, চাল, মোবাইল…).
 - After changing any text on the page, run `node --test "tests/*.test.js"`: it lists any English text that has no Bengali entry yet.
-- After changing any file, raise the `?v=2` number on the links at the bottom of `index.html` (and on `style.css` at the top) so visitors' browsers fetch the new files.
+- After changing any file, raise the `?v=3` number on the links at the bottom of `index.html` (and on `style.css` at the top) so visitors' browsers fetch the new files.
 
 ## How the premium is built
 | Part | Rate source | Applied on |

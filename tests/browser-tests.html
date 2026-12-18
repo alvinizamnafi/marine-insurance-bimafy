@@ -129,8 +129,12 @@
     check("বাংলা: every fixed label is in Bengali", untranslated.length === 0, untranslated.slice(0, 3).join(" | "));
     const ids = ["journeyCards", "quickChips", "followUp", "coverCards", "totalSub", "resultsContent", "periodNote", "fxLabel", "valueTitle", "amountLabel"];
     check("বাংলা: journeys, chips, follow-up, covers and results are in Bengali", ids.every((id) => bnText($(id).textContent)), ids.filter((id) => !bnText($(id).textContent)).join(", "));
-    check("বাংলা: numbers stay in 0-9", !/[০-৯]/.test(d.body.innerText), "");
-    check("বাংলা: sum insured in words", /লাখ/.test($("siTotalWords").textContent) && /টাকা/.test($("siTotalWords").textContent), $("siTotalWords").textContent);
+    const wordsEl = $("siTotalWords");
+    const wordsPart = wordsEl.textContent.split(" = ").pop();
+    check("বাংলা: amount in words uses Bengali digits (৬৭ লাখ ১০ হাজার টাকা)", wordsPart === "৬৭ লাখ ১০ হাজার টাকা", wordsEl.textContent);
+    check("বাংলা: the invoice part before \" = \" keeps 0-9", /^USD 50,000 × Tk 122 \+ 10% = /.test(wordsEl.textContent), wordsEl.textContent);
+    const otherText = d.body.innerText.replace(wordsEl.innerText, "");
+    check("বাংলা: every other number stays in 0-9", !/[০-৯]/.test(otherText), (otherText.match(/.{0,20}[০-৯].{0,20}/) || [""])[0]);
     check("বাংলা: breakdown shows net premium, VAT and stamp duty in Bengali", /নিট প্রিমিয়াম/.test($("breakdownTable").textContent) && /ভ্যাট/.test($("breakdownTable").textContent) && /স্ট্যাম্প ডিউটি/.test($("stampRow").textContent), "");
     const qbn = new DOMParser().parseFromString(M.quotationHTML(after), "text/html");
     check("বাংলা: quotation is in Bengali with the same total", qbn.documentElement.lang === "bn" && /মোট প্রদেয়/.test(qbn.body.textContent) && qbn.querySelector(".tot .r").textContent === $("totalPayable").textContent, qbn.querySelector(".tot .r").textContent);
@@ -145,6 +149,7 @@
     check("বাংলা: hull price is the same (Tk 1,58,000)", Math.abs(M.compute().netPremium - 158000) < 1e-6 && bnText($("breakdownTable").textContent) && bnText($("hullSteelCat").selectedOptions[0].textContent), "");
     // Back to English
     d.querySelector('.lang-btn[data-lang="en"]').click();
+    check("English again: amount in words back to 0-9", !/[০-৯]/.test(d.body.innerText), "");
     check("English again: labels and breakdown back in English", d.documentElement.lang === "en" && /Net premium/.test($("breakdownTable").textContent) && !bnText($("stepHull").textContent), "");
     setCheck("chkWar", false);
     M.setJourney("importSea");

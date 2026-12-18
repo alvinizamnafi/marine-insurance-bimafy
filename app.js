@@ -117,7 +117,9 @@
     if (lakh) parts.push(lakh + " " + tx("lakh"));
     if (thousand) parts.push(thousand + " " + tx("thousand"));
     if (n) parts.push(String(n));
-    return parts.join(" ") + " " + tx("taka");
+    const words = parts.join(" ") + " " + tx("taka");
+    // In Bengali the amount in words uses Bengali digits (১ কোটি ২৩ লাখ…); every other number stays 0-9
+    return lang === "bn" ? words.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : words;
   }
 
   // (i) info tips: hover on desktop, tap on phones
