@@ -46,15 +46,18 @@
       setValue("invoiceAmount", String(c.si));
       const r = M.compute();
       check(`SI ${c.label}: stamp duty is Tk ${c.stamp}`, r.stamp === c.stamp, `got ${r.stamp}`);
-      check(`SI ${c.label}: total = net premium + VAT (stamp not added)`, Math.abs(r.total - (r.netPremium + r.vat)) < 1e-9, `total ${r.total}`);
+      check(`SI ${c.label}: total = net premium + VAT + stamp duty`, Math.abs(r.total - (r.netPremium + r.vat + c.stamp)) < 1e-9, `total ${r.total}`);
+      check(`SI ${c.label}: VAT is on the net premium only`, Math.abs(r.vat - r.netPremium * 0.15) < 1e-9, `vat ${r.vat}`);
       check(`SI ${c.label}: displayed total matches`, Math.abs(shownTotal() - r.total) < 0.01, `shown ${shownTotal()}`);
-      const fn = $("stampFootnote");
-      check(`SI ${c.label}: footnote shown`, !fn.classList.contains("hidden") && fn.textContent === r.stampNote && /not included in the total/.test(fn.textContent), fn.textContent);
-      check(`SI ${c.label}: no stamp line in the breakdown`, !/stamp/i.test($("breakdownTable").textContent), "");
+      const row = $("stampRow");
+      const rowAmt = row ? parseFloat(row.lastElementChild.textContent.replace(/^Tk\.\s*/, "").replace(/,/g, "")) : NaN;
+      check(`SI ${c.label}: stamp duty line in the breakdown`, row && rowAmt === c.stamp, row ? row.textContent : "missing");
       const qd = new DOMParser().parseFromString(M.quotationHTML(r), "text/html");
-      const last = qd.body.lastElementChild;
-      check(`SI ${c.label}: stamp footnote is the last item of the quotation`, last && last.id === "quoteStampFootnote" && last.textContent === r.stampNote, last ? last.outerHTML.slice(0, 60) : "");
-      check(`SI ${c.label}: no stamp line in the quotation tables`, !/stamp/i.test(Array.from(qd.querySelectorAll("table")).map((t) => t.textContent).join(" ")), "");
+      const qRow = qd.getElementById("stampRow");
+      check(`SI ${c.label}: stamp duty line in the quotation`, qRow && /Stamp duty/.test(qRow.textContent) && qRow.textContent.includes(c.stamp.toLocaleString("en-IN") + ".00"), qRow ? qRow.textContent : "missing");
+      const qTot = qd.querySelector(".tot .r");
+      check(`SI ${c.label}: quotation total includes stamp duty`, qTot && Math.abs(parseFloat(qTot.textContent.replace(/^Tk\.\s*/, "").replace(/,/g, "")) - r.total) < 0.01, qTot ? qTot.textContent : "");
+      check(`SI ${c.label}: no leftover stamp footnote`, !d.getElementById("stampFootnote") && !qd.getElementById("quoteStampFootnote"), "");
     });
 
     // ---- Machinery ICC-A on Tk 10 lakh = 1.28% ----
@@ -103,7 +106,7 @@
     M.setJourney("importSea");
     d.querySelectorAll("#quickChips .chip")[0].click();
     setValue("invoiceAmount", "");
-    check("Empty sum insured: no price and no footnote", $("resultsContent").classList.contains("hidden"), "");
+    check("Empty sum insured: no price shown", $("resultsContent").classList.contains("hidden"), "");
 
     const ul = document.getElementById("results");
     results.forEach((t) => {

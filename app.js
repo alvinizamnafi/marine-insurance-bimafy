@@ -605,12 +605,12 @@
 
     (q.warnings || []).forEach((w) => warnings.push(w));
     const vatPct = num("vatPct");
-    const { vat, total } = C.totalPayable(q.netPremium, vatPct);
     const stamp = C.marineStampDuty(si);
+    const { vat, total } = C.totalPayable(q.netPremium, vatPct, stamp);
     return {
       kind: j.kind, journey: j.label, itemName, group, coverName, coverClause,
       si, siBasis: siBasisText(), lines: q.lines, netPremium: q.netPremium, minApplied: !!q.minApplied,
-      vatPct, vat, total, stamp, stampNote: C.stampFootnote(stamp),
+      vatPct, vat, total, stamp, stampLabel: C.stampLabel(),
       warnings: warnings.filter(Boolean), docs: docKeys(j, it, extras),
       policyType: j.kind === "cargo" ? $("policyType").selectedOptions[0].textContent.split(":")[0] : (j.kind === "hull" ? $("hullPeriod").selectedOptions[0].textContent.split(" (")[0] : "Extension")
     };
@@ -655,9 +655,7 @@
     $("resultsContent").classList.remove("hidden");
     $("breakdownTable").innerHTML = breakdownRowsHTML(res);
     $("totalPayable").textContent = fmtMoney(res.total);
-    $("totalSub").textContent = (res.kind === "hull" ? res.policyType : "For this shipment") + " · incl. VAT";
-    $("stampFootnote").textContent = res.stampNote;
-    $("stampFootnote").classList.toggle("hidden", !res.stampNote);
+    $("totalSub").textContent = (res.kind === "hull" ? res.policyType : "For this shipment") + " · incl. VAT & stamp duty";
     const what = res.kind === "cargo" && state.chip !== null && !state.custom ? S.QUICK_PICKS[state.journey][state.chip].label : res.itemName;
     $("assumptionLine").innerHTML = `Based on: <strong>${esc(what)}</strong>, ${esc(res.journey.toLowerCase())}, ${esc(res.coverName.replace(/^\w/, (c) => c.toLowerCase()))}, sum insured ${esc(fmtMoney0(res.si))}.`;
 
@@ -684,6 +682,7 @@
     });
     h += `<tr class="subtotal"><td colspan="3">Net premium</td><td class="amount">${fmtMoney(res.netPremium)}</td></tr>`;
     h += `<tr><td colspan="3">VAT @ ${res.vatPct}% on net premium</td><td class="amount">${fmtMoney(res.vat)}</td></tr>`;
+    h += `<tr id="stampRow"><td colspan="3">${esc(res.stampLabel)}<div class="muted" style="font-size:11.5px;color:var(--muted);">Tk 20 up to Tk 1,00,000 sum insured, + Tk 10 per further Tk 1,00,000 or part. No VAT.</div></td><td class="amount">${fmtMoney(res.stamp)}</td></tr>`;
     return h;
   }
 
@@ -720,7 +719,6 @@
   .sign-row{display:flex;justify-content:space-between;margin-top:48px;font-size:12px}
   .sign-line{border-top:1px solid #333;width:220px;padding-top:6px;text-align:center;color:#64748b}
   .disc{font-size:11px;color:#64748b;margin-top:24px;border-top:1px solid #dde3ea;padding-top:8px}
-  .stamp-note{font-size:11px;color:#64748b;margin-top:10px}
   @media print{body{margin:14mm}}
 </style></head><body>
 <div class="head"><div class="brand">${brandLockupHTML("#1c2f5e", "#17b8ad", "#1c2f5e", "#17b8ad", 34)}</div>
@@ -743,7 +741,6 @@ ${res.warnings.length ? `<h2>Conditions &amp; notes</h2><ul>${res.warnings.map((
 <h2>Documents required</h2><ul>${res.docs.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
 <div class="sign-row"><div class="sign-line">Authorized signature</div><div class="sign-line">Company seal</div></div>
 <p class="disc">This quotation is indicative and based on the rates of the Bangladesh Marine Tariff (effective 13.01.2020, IDRA). It is subject to underwriting acceptance, the declared shipment details, and all tariff warranties, excesses, conditions and exclusions. Valid for 15 days, or until the tariff is revised, whichever is earlier.${preparedBy ? ` Prepared by ${esc(preparedBy)}.` : ""}</p>
-${res.stampNote ? `<p class="stamp-note" id="quoteStampFootnote">${esc(res.stampNote)}</p>` : ""}
 </body></html>`.replace(/class="amount"/g, 'class="r"').replace(/<div class="muted"[^>]*>/g, '<div class="sub">');
   }
 

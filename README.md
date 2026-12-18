@@ -32,8 +32,10 @@ The results show the total, how it is worked out, conditions from the tariff, an
 | War & SRCC (optional) | Placeholder 0.05%, editable | Sum insured |
 | Minimum premium | Tk 500 per policy, Tk 100 per open-policy declaration (General Rules), on the whole premium | Net premium |
 | VAT | 15% (editable) | Net premium |
-| **Total payable** | Net premium + VAT | — |
-| Stamp duty (footnote only, **not** in the total) | Tk 20 up to Tk 1,00,000 sum insured + Tk 10 per further Tk 1,00,000 or part. Config: `STAMP_DUTY` in `lib/marine-core.js` | Per policy |
+| Stamp duty | Tk 20 up to Tk 1,00,000 sum insured + Tk 10 per further Tk 1,00,000 or part. No VAT on it. Config: `STAMP_DUTY` in `lib/marine-core.js` | Sum insured, per policy |
+| **Total payable** | Net premium + VAT + stamp duty | — |
+
+Unlike the fire calculator (where stamp duty is a footnote only), marine stamp duty is part of the total, on screen and on the quotation.
 
 **Inland hull:** steel vessels by type, age and cover (TLO or TC Hull), 0.25% a year over 30 years (TC not over 40, refer over 45); wooden boats by age and value band (TLO only). Then claims-ratio loading, +20% for voyages to India, short-period scale, and fleet discount (5% from 5 vessels to 20% from 51). Compulsory deductible 1% (min Tk 1,00,000) is shown as a note.
 
@@ -46,7 +48,6 @@ Flagged with ⚠ in the search and as a note on the quote. Check these against t
 - **Wooden non-powered boats:** the table was damaged; a mid-range rate is used.
 - **Inland chemicals (items 6a–6f) and tea legs:** pairing of rates was reconstructed.
 - **Import by land, "Raw and/or Rubber goods":** the tariff prints Risk-only 0.8% vs All Risks 0.15%, which looks like a printing error (0.08% likely). Printed figure kept and flagged.
-- **Stamp duty rule:** carried over from the earlier calculator; still to be checked against the official Stamp Act Schedule I.
 - Bulk cargo not listed in Schedule 1D, specie by road, and anything else the tariff refers to the Central Rating Committee: use "Can't find it? Enter a rate manually".
 
 Bimafy's earlier cross-check (Aug 2026) of the Import schedules against an independent transcription found two discrepancies, both fixed in `tariff-data.js` (Rice & Wheat bulk combination rates; the rubber-goods figure above).
@@ -54,7 +55,7 @@ Bimafy's earlier cross-check (Aug 2026) of the Import schedules against an indep
 ## Publishing on GitHub Pages
 The calculator is a plain static site, so GitHub Pages can host it for free.
 1. Push this folder to the `main` branch of the GitHub repository (`index.html` must be at the top level).
-2. On GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main`, folder `/ (root)` → Save**.
+2. Open the **repository** page (`github.com/<github-user>/<repository-name>`), click the repository's own **Settings** tab (top of the repo, next to Insights; not the Settings in your profile menu), then **Pages** in the left sidebar under "Code and automation". Under "Build and deployment" set **Source: Deploy from a branch**, **Branch: `main`**, folder **`/ (root)`**, and **Save**. (Your profile menu's Settings → Pages only shows verified domains; that is the wrong page.)
 3. After a minute the calculator is live at `https://<github-user>.github.io/<repository-name>/`. Each new push to `main` updates it.
 
 Anyone with the link can open a GitHub Pages site, and the repository must be public on a free GitHub plan.

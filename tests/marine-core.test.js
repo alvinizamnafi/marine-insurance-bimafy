@@ -22,13 +22,15 @@ test("Stamp duty slab: Tk 20 up to 1 lakh, + Tk 10 per further lakh or part", ()
   assert.equal(C.marineStampDuty(""), 0);
 });
 
-test("Total payable = net premium + VAT; stamp duty is only a footnote", () => {
-  const { vat, total } = C.totalPayable(12800, 15);
+test("Total payable = net premium + VAT + stamp duty (no VAT on stamp duty)", () => {
+  // Tk 10,00,000 at 1.28%: net 12,800, VAT 1,920, stamp Tk 110
+  const stamp = C.marineStampDuty(1000000);
+  assert.equal(stamp, 110);
+  const { vat, total } = C.totalPayable(12800, 15, stamp);
   assert.equal(vat, 1920);
-  assert.equal(total, 14720);
-  assert.equal(C.stampFootnote(0), "");
-  assert.equal(C.stampFootnote(5010),
-    "* Government stamp duty of Tk 5,010 (Stamp Act 1899, Sch. I, sea insurance) is not included in the total and may be collected by the insurer at policy issuance.");
+  assert.equal(total, 14830);
+  assert.equal(C.totalPayable(12800, 15).total, 14720); // no stamp given → none added
+  assert.equal(C.stampLabel(), "Stamp duty (Stamp Act 1899, Sch. I, sea insurance)");
 });
 
 test("Sum insured from a foreign-currency invoice with the 10% uplift", () => {
