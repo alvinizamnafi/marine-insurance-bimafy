@@ -15,6 +15,27 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------------------------------------------------------------------
+  // LANGUAGE — English is the source text; data/i18n-bn.js has the Bengali.
+  // tx("English text", { name: value }) returns the text in the chosen language.
+  // Default is English on every visit. The toggle (or ?lang=bn in the link) switches; the choice
+  // lasts until the tab is closed, so "Start over" keeps it.
+  // ---------------------------------------------------------------------
+  const BN = window.MarineI18n.createTranslator(window.MARINE_BN);
+  const BN_SEARCH = window.MARINE_BN.SEARCH || {};
+  const LANG_KEY = "bimafyMarineLang";
+  let lang = "en";
+  function tx(en, params) {
+    let s = lang === "bn" ? BN(en) : (en === null || en === undefined ? "" : String(en));
+    if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(params, k) ? params[k] : m));
+    return s;
+  }
+  function initialLang() {
+    const q = new URLSearchParams(window.location.search).get("lang");
+    if (q === "bn" || q === "en") return q;
+    try { return sessionStorage.getItem(LANG_KEY) === "bn" ? "bn" : "en"; } catch (e) { return "en"; }
+  }
+
+  // ---------------------------------------------------------------------
   // BIMAFY LOGO — same mark as the Fire calculator
   // ---------------------------------------------------------------------
   function logoMarkSVG(navyColor, tealColor, sizePx) {
@@ -36,6 +57,7 @@
   let state = {
     journey: "importSea",
     chip: null,                 // active quick-pick index
+    followOpt: null,            // answer picked in its follow-up question
     itemId: null, custom: false, // chosen tariff row, or a manual rate
     coverIdx: null, coverLabel: null,
     hullConstr: "steel", hullCover: "TLO",
@@ -91,11 +113,11 @@
     const crore = Math.floor(n / 1e7); n %= 1e7;
     const lakh = Math.floor(n / 1e5); n %= 1e5;
     const thousand = Math.floor(n / 1e3); n %= 1e3;
-    if (crore) parts.push(crore.toLocaleString("en-IN") + " crore");
-    if (lakh) parts.push(lakh + " lakh");
-    if (thousand) parts.push(thousand + " thousand");
+    if (crore) parts.push(crore.toLocaleString("en-IN") + " " + tx("crore"));
+    if (lakh) parts.push(lakh + " " + tx("lakh"));
+    if (thousand) parts.push(thousand + " " + tx("thousand"));
     if (n) parts.push(String(n));
-    return parts.join(" ") + " taka";
+    return parts.join(" ") + " " + tx("taka");
   }
 
   // (i) info tips: hover on desktop, tap on phones
@@ -113,12 +135,15 @@
     tipOwner = el;
   }
   function hideTip() { $("infoTip").classList.add("hidden"); tipOwner = null; }
+  function setTip(el, text) {
+    el.dataset.tip = text;
+    el.setAttribute("aria-label", tx("More information: {text}", { text }));
+  }
   function wireInfo(el, text) {
     el.textContent = "i";
-    el.dataset.tip = text;
+    setTip(el, text);
     el.setAttribute("role", "button");
     el.setAttribute("tabindex", "0");
-    el.setAttribute("aria-label", "More information: " + text);
     el.addEventListener("mouseenter", () => { if (window.matchMedia("(hover: hover)").matches) showTip(el); });
     el.addEventListener("mouseleave", () => { if (window.matchMedia("(hover: hover)").matches) hideTip(); });
     el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); if (tipOwner === el) hideTip(); else showTip(el); });
@@ -141,7 +166,7 @@
       const b = document.createElement("button");
       b.type = "button"; b.className = "card"; b.dataset.key = c.key;
       b.setAttribute("role", "radio");
-      b.innerHTML = `<span class="card-title">${esc(c.label)}${c.recommended ? ' <span class="badge badge-rec">Popular</span>' : ""}${c.info ? ' <span class="info"></span>' : ""}</span>${c.tag ? `<span class="card-tag">${esc(c.tag)}</span>` : ""}${c.desc ? `<span class="card-desc">${esc(c.desc)}</span>` : ""}`;
+      b.innerHTML = `<span class="card-title">${esc(c.label)}${c.recommended ? ` <span class="badge badge-rec">${esc(tx("Popular"))}</span>` : ""}${c.info ? ' <span class="info"></span>' : ""}</span>${c.tag ? `<span class="card-tag">${esc(c.tag)}</span>` : ""}${c.desc ? `<span class="card-desc">${esc(c.desc)}</span>` : ""}`;
       if (c.info) wireInfo(b.querySelector(".info"), c.info);
       b.addEventListener("click", () => { markCards(wrap, c.key); onPick(c.key); });
       wrap.appendChild(b);
@@ -194,58 +219,31 @@
   // INIT
   // ---------------------------------------------------------------------
   function init() {
+    lang = initialLang();
+    captureStatic();
     $("brandMark").innerHTML = brandLockupHTML("#ffffff", "#17b8ad", "#ffffff", "#17b8ad", 30);
-    $("tariffMeta").textContent = `Source: ${D.meta.title}, effective ${D.meta.effectiveDate.split("-").reverse().join(".")}, approved by IDRA. Rates in % of the sum insured.`;
 
-    // Step 1: journeys
-    const main = S.JOURNEYS.filter((j) => !j.other);
-    buildCards($("journeyCards"), main.map((j) => ({ key: j.key, label: j.label, desc: j.desc })), state.journey, (k) => setJourney(k));
+    // Step 1: the "Something else" chips (their labels are set in buildLabels)
     S.JOURNEYS.filter((j) => j.other).forEach((j) => {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "chip"; b.dataset.key = j.key; b.textContent = j.label; b.setAttribute("aria-description", j.desc);
+      b.type = "button"; b.className = "chip"; b.dataset.key = j.key;
       b.addEventListener("click", () => { markCards($("journeyCards"), null); setJourney(j.key); });
       $("otherJourneys").appendChild(b);
     });
-
-    // Step 2: hull + shut-out controls
-    const H = D.sections.inlandHull;
-    buildCards($("hullConstrCards"), [
-      { key: "steel", label: "Steel or iron", desc: "Cargo vessels, coasters, tankers, trawlers" },
-      { key: "wood", label: "Wooden or fibreglass", desc: "Engine boats, country boats, fishing boats" }
-    ], state.hullConstr, (k) => { state.hullConstr = k; applyHullUI(); recompute(); });
-    buildCards($("hullCoverCards"), [
-      { key: "TLO", label: "Total loss only", desc: "Pays if the vessel is lost or not worth repairing, plus sue, labour & salvage costs", recommended: false },
-      { key: "TC", label: "Total loss + damage", desc: "Inland Time Clauses (TC Hull): also pays for repairs after an accident" }
-    ], state.hullCover, (k) => { state.hullCover = k; recompute(); });
-    fillSelect($("hullSteelCat"), Object.keys(H.steelVessels).filter((k) => H.steelVessels[k].rows).map((k) => ({ key: k, label: H.steelVessels[k].label })), "poweredExclFishingTankers");
-    fillSelect($("hullWoodCat"), Object.keys(H.woodenVessels).map((k) => ({ key: k, label: H.woodenVessels[k].label.split(" — ")[0] })), "poweredInclFishing");
-    fillSelect($("hullPeriod"), H.shortPeriodScale.slice().reverse().map((s) => ({ key: s.upToMonths, label: s.upToMonths === 12 ? "1 year" : `${s.upToMonths} month${s.upToMonths > 1 ? "s" : ""} (${s.pctOfAnnual}% of the yearly rate)` })), 12);
-    fillHullAges();
-    buildCards($("shutOutCards"), D.sections.shutOutCargo.rules.map((r) => ({
-      key: r.key,
-      label: r.key === "storage" ? "Waiting in storage for another ship" : "Coming back by lighter or barge",
-      desc: `${r.ratePctOfOriginal}% of the original rate, ${r.per}`
-    })), state.shutOut, (k) => { state.shutOut = k; applyShutOutUI(); recompute(); });
-
-    // Step 3: value
-    fillSelect($("currencySelect"), S.CURRENCIES, "BDT");
-
-    // Step 4 extras
-    fillSelect($("vesselAge"), D.vesselAgeLoading.bands.map((b, i) => ({ key: i,
-      label: b.band + (b.surchargePct ? ` (+${b.surchargePct}%)` : b.surchargePct === null ? " (refer to the insurer)" : " (no loading)") })), 0);
     $("warRate").value = D.warSrcc.defaultRatePct;
     $("vatPct").value = D.generalRules.vat.pct;
+    buildLabels();
 
     // (i) icons
-    document.querySelectorAll(".info[data-info]").forEach((el) => wireInfo(el, S.INFO[el.dataset.info]));
+    document.querySelectorAll(".info[data-info]").forEach((el) => wireInfo(el, tx(S.INFO[el.dataset.info])));
     document.addEventListener("click", (e) => { if (tipOwner && !e.target.closest(".info")) hideTip(); });
     window.addEventListener("scroll", hideTip, { passive: true });
 
     $("invoiceAmount").addEventListener("input", formatMoneyInput);
     $("currencySelect").addEventListener("change", () => { formatMoneyInput($("invoiceAmount")); applyCurrencyUI(); recompute(); });
     $("chkUplift").addEventListener("change", () => { state.upliftTouched = true; });
-    $("hullSteelCat").addEventListener("change", () => { fillHullAges(); recompute(); });
-    $("hullWoodCat").addEventListener("change", () => { fillHullAges(); recompute(); });
+    $("hullSteelCat").addEventListener("change", () => { fillHullAges(false); recompute(); });
+    $("hullWoodCat").addEventListener("change", () => { fillHullAges(false); recompute(); });
     $("hullSteelAge").addEventListener("change", applyHullUI);
     $("customRate").addEventListener("input", () => { renderCoverCards(); });
 
@@ -261,8 +259,90 @@
     $("downloadQuoteBtn").addEventListener("click", downloadQuotation);
     $("invoiceUpload").addEventListener("change", onInvoiceFileChosen);
     $("invoiceRemoveBtn").addEventListener("click", clearInvoicePreview);
+    document.querySelectorAll(".lang-btn").forEach((b) => b.addEventListener("click", () => setLanguage(b.dataset.lang)));
 
+    applyStatic();
     setJourney(state.journey);
+  }
+
+  // Every label that depends on the language. Keeps whatever the user has picked.
+  function buildLabels() {
+    $("tariffMeta").textContent = tx("Source: {title}, effective {date}, approved by IDRA. Rates in % of the sum insured.",
+      { title: tx(D.meta.title), date: D.meta.effectiveDate.split("-").reverse().join(".") });
+
+    const cur = journeyByKey(state.journey);
+    buildCards($("journeyCards"), S.JOURNEYS.filter((j) => !j.other).map((j) => ({ key: j.key, label: tx(j.label), desc: tx(j.desc) })),
+      cur && !cur.other ? state.journey : null, (k) => setJourney(k));
+    document.querySelectorAll("#otherJourneys .chip").forEach((b) => {
+      const j = journeyByKey(b.dataset.key);
+      b.textContent = tx(j.label); b.setAttribute("aria-description", tx(j.desc));
+    });
+
+    const H = D.sections.inlandHull;
+    buildCards($("hullConstrCards"), [
+      { key: "steel", label: tx("Steel or iron"), desc: tx("Cargo vessels, coasters, tankers, trawlers") },
+      { key: "wood", label: tx("Wooden or fibreglass"), desc: tx("Engine boats, country boats, fishing boats") }
+    ], state.hullConstr, (k) => { state.hullConstr = k; applyHullUI(); recompute(); });
+    buildCards($("hullCoverCards"), [
+      { key: "TLO", label: tx("Total loss only"), desc: tx("Pays if the vessel is lost or not worth repairing, plus sue, labour & salvage costs") },
+      { key: "TC", label: tx("Total loss + damage"), desc: tx("Inland Time Clauses (TC Hull): also pays for repairs after an accident") }
+    ], state.hullCover, (k) => { state.hullCover = k; recompute(); });
+    fillSelect($("hullSteelCat"), Object.keys(H.steelVessels).filter((k) => H.steelVessels[k].rows).map((k) => ({ key: k, label: tx(H.steelVessels[k].label) })),
+      $("hullSteelCat").value || "poweredExclFishingTankers");
+    fillSelect($("hullWoodCat"), Object.keys(H.woodenVessels).map((k) => ({ key: k, label: tx(H.woodenVessels[k].label.split(" — ")[0]) })),
+      $("hullWoodCat").value || "poweredInclFishing");
+    fillSelect($("hullPeriod"), H.shortPeriodScale.slice().reverse().map((s) => ({ key: s.upToMonths,
+      label: s.upToMonths === 12 ? tx("1 year") : tx(s.upToMonths > 1 ? "{n} months ({pct}% of the yearly rate)" : "{n} month ({pct}% of the yearly rate)", { n: s.upToMonths, pct: s.pctOfAnnual }) })),
+      $("hullPeriod").value || 12);
+    fillHullAges(true);
+    buildCards($("shutOutCards"), D.sections.shutOutCargo.rules.map((r) => ({
+      key: r.key,
+      label: tx(r.key === "storage" ? "Waiting in storage for another ship" : "Coming back by lighter or barge"),
+      desc: tx("{pct}% of the original rate, {per}", { pct: r.ratePctOfOriginal, per: tx(r.per) })
+    })), state.shutOut, (k) => { state.shutOut = k; applyShutOutUI(); recompute(); });
+
+    fillSelect($("currencySelect"), S.CURRENCIES.map((c) => ({ key: c.key, label: tx(c.label) })), $("currencySelect").value || "BDT");
+    fillSelect($("vesselAge"), D.vesselAgeLoading.bands.map((b, i) => ({ key: i,
+      label: b.surchargePct ? `${tx(b.band)} (+${b.surchargePct}%)` : tx(b.surchargePct === null ? "{band} (refer to the insurer)" : "{band} (no loading)", { band: tx(b.band) }) })),
+      $("vesselAge").value || 0);
+  }
+
+  // Fixed text in index.html: remember the English once, then show it in the chosen language
+  function captureStatic() {
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.dataset.en = el.textContent.replace(/\s+/g, " ").trim(); });
+    document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.dataset.enPh = el.getAttribute("placeholder"); });
+    document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.dataset.enAria = el.getAttribute("aria-label"); });
+  }
+  function applyStatic() {
+    document.documentElement.lang = lang;
+    document.title = tx("Bimafy Marine Insurance Premium Calculator");
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = tx(el.dataset.en); });
+    document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.setAttribute("placeholder", tx(el.dataset.enPh)); });
+    document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", tx(el.dataset.enAria)); });
+    document.querySelectorAll(".lang-btn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang ? "true" : "false"));
+  }
+
+  // Switch language in place: every answer, the price and the open follow-up question stay as they are
+  function setLanguage(l) {
+    lang = l === "bn" ? "bn" : "en";
+    try { sessionStorage.setItem(LANG_KEY, lang); } catch (e) { /* storage blocked: the switch still works for this page */ }
+    hideTip();
+    $("itemSearchDropdown").classList.add("hidden");
+    applyStatic();
+    document.querySelectorAll(".info[data-info]").forEach((el) => setTip(el, tx(S.INFO[el.dataset.info])));
+    buildLabels();
+    const chip = state.chip;
+    buildQuickChips();
+    if (chip !== null) {
+      markChip(chip);
+      const q = S.QUICK_PICKS[state.journey][chip];
+      if (q.question && !$("followUp").classList.contains("hidden")) renderFollowUp(q, state.followOpt);
+    }
+    const it = state.custom ? null : currentItem();
+    if (it) $("itemNote").textContent = itemNoteText(it);
+    updatePicked();
+    applyJourneyUI(true);
+    recompute();
   }
 
   // ---------------------------------------------------------------------
@@ -283,7 +363,7 @@
     recompute();
   }
 
-  function applyJourneyUI() {
+  function applyJourneyUI(keepValues) {
     const j = currentJourney();
     const cargo = j.kind === "cargo";
     $("stepGoods").classList.toggle("hidden", !cargo);
@@ -292,9 +372,9 @@
     $("stepCover").classList.toggle("hidden", !cargo);
     $("policyTypeSection").classList.toggle("hidden", !cargo);
 
-    $("valueTitle").textContent = j.kind === "hull" ? "How much is the vessel worth?" : j.kind === "shutOut" ? "How much is the shut-out cargo worth?" : "How much are the goods worth?";
-    $("amountLabel").textContent = j.kind === "hull" ? "Vessel value" : j.kind === "shutOut" ? "Cargo value" : "Invoice value";
-    $("itemSearchInput").placeholder = j.key === "specie" ? "Or type to search" : "Or type to search, e.g. cement, frozen fish, mobile phones…";
+    $("valueTitle").textContent = tx(j.kind === "hull" ? "How much is the vessel worth?" : j.kind === "shutOut" ? "How much is the shut-out cargo worth?" : "How much are the goods worth?");
+    $("amountLabel").textContent = tx(j.kind === "hull" ? "Vessel value" : j.kind === "shutOut" ? "Cargo value" : "Invoice value");
+    $("itemSearchInput").placeholder = tx(j.key === "specie" ? "Or type to search" : "Or type to search, e.g. cement, frozen fish, mobile phones…");
 
     // Add 10% only for traded cargo; preselected where banks usually ask for it, unless the user changed it
     $("upliftWrap").classList.toggle("hidden", !cargo || j.key === "specie");
@@ -309,13 +389,14 @@
     if (j.extension) {
       const r = D.generalRules.extensionOfCoverRules[j.extension];
       const max = r.maxExtensionDays ? Math.round(r.maxExtensionDays / r.extensionBlockDays) : r.maxExtensionWeeks;
-      const opts = [{ key: 0, label: `None: standard period` }];
+      const opts = [{ key: 0, label: tx("None: standard period") }];
       for (let i = 1; i <= max; i++) {
-        opts.push({ key: i, label: `${i * r.extensionBlockDays} more days (+${r.extraPremiumPctFlat !== undefined ? fmtRate(r.extraPremiumPctFlat * i) : (r.extraPremiumPctOfTariff * i) + "% of the tariff rate"})` });
+        opts.push({ key: i, label: tx("{days} more days (+{add})", { days: i * r.extensionBlockDays,
+          add: r.extraPremiumPctFlat !== undefined ? fmtRate(r.extraPremiumPctFlat * i) : tx("{pct}% of the tariff rate", { pct: r.extraPremiumPctOfTariff * i }) }) });
       }
-      fillSelect($("extensionSelect"), opts, 0);
+      fillSelect($("extensionSelect"), opts, keepValues ? $("extensionSelect").value || 0 : 0);
     }
-    $("periodNote").textContent = j.period ? "Cover period: " + j.period : "";
+    $("periodNote").textContent = j.period ? tx("Cover period: {text}", { text: tx(j.period) }) : "";
     applyCurrencyUI();
     applyHullUI();
     applyShutOutUI();
@@ -324,7 +405,7 @@
   function applyCurrencyUI() {
     const cur = currency();
     $("fxRow").classList.toggle("hidden", cur === "BDT");
-    $("fxLabel").textContent = `Exchange rate (Tk per 1 ${cur})`;
+    $("fxLabel").textContent = tx("Exchange rate (Tk per 1 {cur})", { cur });
   }
 
   // ---------------------------------------------------------------------
@@ -335,7 +416,7 @@
     wrap.innerHTML = "";
     (S.QUICK_PICKS[state.journey] || []).forEach((q, i) => {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "chip"; b.textContent = q.label;
+      b.type = "button"; b.className = "chip"; b.textContent = tx(q.label);
       b.addEventListener("click", () => onChip(i));
       wrap.appendChild(b);
     });
@@ -348,22 +429,27 @@
     const q = S.QUICK_PICKS[state.journey][i];
     markChip(i);
     if (q.item) { hideFollowUp(); selectRef(q.item, true); return; }
+    state.followOpt = null;
+    renderFollowUp(q, null);
+    state.itemId = null; setCustom(false, true);
+    updatePicked(); recompute();
+  }
+  function renderFollowUp(q, selected) {
     const fu = $("followUp");
-    fu.innerHTML = `<div class="field-label small">${esc(q.question.text)}</div>`;
-    q.question.options.forEach((o) => {
+    fu.innerHTML = `<div class="field-label small">${esc(tx(q.question.text))}</div>`;
+    q.question.options.forEach((o, k) => {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "option-btn"; b.textContent = o.label;
+      b.type = "button"; b.className = "option-btn" + (k === selected ? " selected" : ""); b.textContent = tx(o.label);
       b.addEventListener("click", () => {
         fu.querySelectorAll(".option-btn").forEach((x) => x.classList.toggle("selected", x === b));
+        state.followOpt = k;
         selectRef(o.item, true);
       });
       fu.appendChild(b);
     });
     fu.classList.remove("hidden");
-    state.itemId = null; setCustom(false, true);
-    updatePicked(); recompute();
   }
-  function hideFollowUp() { $("followUp").classList.add("hidden"); $("followUp").innerHTML = ""; }
+  function hideFollowUp() { state.followOpt = null; $("followUp").classList.add("hidden"); $("followUp").innerHTML = ""; }
   function selectRef(ref, fromChip) {
     const it = C.findItem(currentItems(), ref);
     if (!it) { console.warn("Quick pick not found in tariff data:", ref); return; }
@@ -381,20 +467,23 @@
     const it = currentItem();
     state.coverIdx = C.pickCover(it.covers, state.coverLabel);
     $("itemSearchInput").value = fromChip ? "" : it.name;
-    const notes = [];
-    if (it.note) notes.push(it.note);
-    if (it.reconstructed) notes.push("⚠ This rate comes from a damaged part of the source tariff. Confirm it before quoting.");
-    $("itemNote").textContent = notes.join(" ");
+    $("itemNote").textContent = itemNoteText(it);
     $("itemSearchDropdown").classList.add("hidden");
     updatePicked();
     recompute();
+  }
+  function itemNoteText(it) {
+    const notes = [];
+    if (it.note) notes.push(tx(it.note));
+    if (it.reconstructed) notes.push(tx("⚠ This rate comes from a damaged part of the source tariff. Confirm it before quoting."));
+    return notes.join(" ");
   }
   function updatePicked() {
     const pl = $("pickedLine");
     const it = state.custom ? null : currentItem();
     if (it) {
       const chipLabel = state.chip !== null ? S.QUICK_PICKS[state.journey][state.chip].label : null;
-      pl.innerHTML = `<span class="picked-tick">✓</span> ${chipLabel ? `<strong>${esc(chipLabel)}</strong>. ` : ""}Tariff item: ${chipLabel ? esc(it.name) : `<strong>${esc(it.name)}</strong>`}<div class="combo-sub">${esc(it.group)}</div>`;
+      pl.innerHTML = `<span class="picked-tick">✓</span> ${chipLabel ? `<strong>${esc(tx(chipLabel))}</strong>. ` : ""}${esc(tx("Tariff item:"))} ${chipLabel ? esc(it.name) : `<strong>${esc(it.name)}</strong>`}<div class="combo-sub">${esc(tx(it.group))}</div>`;
       pl.classList.remove("hidden");
     } else pl.classList.add("hidden");
   }
@@ -419,7 +508,10 @@
     if (opts[i]) opts[i].scrollIntoView({ block: "nearest" });
   }
   function termMatches(term, hay) {
-    return [term].concat(S.SEARCH_SYNONYMS[term] || []).some((v) => hay.includes(v));
+    let alts = [term].concat(S.SEARCH_SYNONYMS[term] || []);
+    // Bengali words: every listed word that starts with what was typed
+    if (/[\u0980-\u09FF]/.test(term)) Object.keys(BN_SEARCH).forEach((k) => { if (k.startsWith(term)) alts = alts.concat(BN_SEARCH[k]); });
+    return alts.some((v) => hay.includes(v));
   }
   function renderDropdown(filter) {
     const dd = $("itemSearchDropdown");
@@ -431,15 +523,15 @@
       if (!terms.every((t) => termMatches(t, hay))) return;
       const d = document.createElement("div");
       d.className = "combo-option";
-      d.innerHTML = `${esc(it.name)}<div class="combo-sub">${esc(it.group)}${it.reconstructed ? " · ⚠ check rate" : ""}${it.referral ? " · no tariff rate" : ""}</div>`;
+      d.innerHTML = `${esc(it.name)}<div class="combo-sub">${esc(tx(it.group))}${it.reconstructed ? " · " + esc(tx("⚠ check rate")) : ""}${it.referral ? " · " + esc(tx("no tariff rate")) : ""}</div>`;
       d.addEventListener("mousedown", (e) => { e.preventDefault(); markChip(null); hideFollowUp(); pickItem(it.id); });
       dd.appendChild(d);
       count++;
     });
-    if (!count) dd.insertAdjacentHTML("beforeend", `<div class="combo-empty">No match. Try another word, or enter a rate manually below.</div>`);
+    if (!count) dd.insertAdjacentHTML("beforeend", `<div class="combo-empty">${esc(tx("No match. Try another word, or enter a rate manually below."))}</div>`);
     const custom = document.createElement("div");
     custom.className = "combo-option combo-custom";
-    custom.textContent = "Can't find it? Enter a rate manually";
+    custom.textContent = tx("Can't find it? Enter a rate manually");
     custom.addEventListener("mousedown", (e) => { e.preventDefault(); markChip(null); hideFollowUp(); setCustom(true); closeDropdown(); $("customRate").focus(); });
     dd.appendChild(custom);
     dd.classList.remove("hidden");
@@ -453,16 +545,16 @@
   // ---------------------------------------------------------------------
   // STEP 2 — HULL / SHUT-OUT
   // ---------------------------------------------------------------------
-  function fillHullAges() {
+  function fillHullAges(keepWood) {
     const H = D.sections.inlandHull;
     const steel = H.steelVessels[$("hullSteelCat").value];
     const prevSteel = $("hullSteelAge").value;
-    fillSelect($("hullSteelAge"), steel.rows.map((r, i) => ({ key: i, label: r.ageBand }))
-      .concat([{ key: "over30", label: "Over 30 up to 45 years" }, { key: "over45", label: "Over 45 years" }]), prevSteel || 0);
+    fillSelect($("hullSteelAge"), steel.rows.map((r, i) => ({ key: i, label: tx(r.ageBand) }))
+      .concat([{ key: "over30", label: tx("Over 30 up to 45 years") }, { key: "over45", label: tx("Over 45 years") }]), prevSteel || 0);
     const wood = H.woodenVessels[$("hullWoodCat").value];
-    fillSelect($("hullWoodAge"), (wood.rows || [{ ageBand: "Up to 10 years" }]).map((r, i) => ({ key: i, label: r.ageBand }))
-      .concat([{ key: "over", label: wood.rows ? "Over 15 years" : "Over 10 years" }]), 0);
-    fillSelect($("hullWoodValue"), wood.valueBands.map((v, i) => ({ key: i, label: v })), 0);
+    fillSelect($("hullWoodAge"), (wood.rows || [{ ageBand: "Up to 10 years" }]).map((r, i) => ({ key: i, label: tx(r.ageBand) }))
+      .concat([{ key: "over", label: tx(wood.rows ? "Over 15 years" : "Over 10 years") }]), keepWood ? $("hullWoodAge").value || 0 : 0);
+    fillSelect($("hullWoodValue"), wood.valueBands.map((v, i) => ({ key: i, label: tx(v) })), keepWood ? $("hullWoodValue").value || 0 : 0);
   }
   function applyHullUI() {
     const steel = state.hullConstr === "steel";
@@ -483,9 +575,8 @@
     const it = currentItem();
     const covers = it ? it.covers : [];
     $("coverEmpty").classList.toggle("hidden", covers.length > 0);
-    if (it && it.referral) $("coverEmpty").textContent = "The tariff has no fixed rate for this. Refer it to the Central Rating Committee (IDRA), or enter the rate manually.";
-    else if (state.custom) $("coverEmpty").textContent = "Enter the rate in step 2.";
-    else $("coverEmpty").textContent = "Choose the goods in step 2 to see the covers the tariff offers for them.";
+    $("coverEmpty").textContent = tx(it && it.referral ? "The tariff has no fixed rate for this. Refer it to the Central Rating Committee (IDRA), or enter the rate manually."
+      : state.custom ? "Enter the rate in step 2." : "Choose the goods in step 2 to see the covers the tariff offers for them.");
     if (!covers.length) { wrap.innerHTML = ""; return; }
     if (state.coverIdx === null || state.coverIdx >= covers.length) state.coverIdx = C.pickCover(covers, state.coverLabel);
     const si = sumInsured();
@@ -493,10 +584,10 @@
     const cards = covers.map((c, i) => {
       const info = C.coverInfo(c.label);
       return {
-        key: String(i), label: info.name, recommended: covers.length > 1 && i === best,
+        key: String(i), label: tx(info.name), recommended: covers.length > 1 && i === best,
         tag: (info.name.includes(c.label) ? "" : c.label + " · ") + fmtRate(c.rate),
-        desc: (si > 0 ? `About ${fmtMoney0(si * c.rate / 100)} before VAT` : "") + (c.note && !/Schedule 1A/.test(c.note) ? (si > 0 ? ". " : "") + c.note : ""),
-        info: info.desc || null
+        desc: (si > 0 ? tx("About {amount} before VAT", { amount: fmtMoney0(si * c.rate / 100) }) : "") + (c.note && !/Schedule 1A/.test(c.note) ? (si > 0 ? ". " : "") + tx(c.note) : ""),
+        info: info.desc ? tx(info.desc) : null
       };
     });
     buildCards(wrap, cards, String(state.coverIdx), (k) => {
@@ -515,7 +606,9 @@
       if ((t.includes("vegetable oil") && n.includes("vegetable oil")) ||
           (t.includes("motor vehicle") && n.includes("motor vehicle")) ||
           (t.includes("yarn") && (n.includes("yarn") || n.includes("silk")))) {
-        out.push(`Compulsory excess: ${ex.appliesTo}, ${ex.excessPct ? ex.excessPct + "% of the " + ex.basis : "Tk " + C.formatBDT(ex.excessAmount) + " " + ex.basis}.`);
+        out.push(ex.excessPct
+          ? tx("Compulsory excess: {what}, {pct}% of the {basis}.", { what: tx(ex.appliesTo), pct: ex.excessPct, basis: tx(ex.basis) })
+          : tx("Compulsory excess: {what}, Tk {amount} {basis}.", { what: tx(ex.appliesTo), amount: C.formatBDT(ex.excessAmount), basis: tx(ex.basis) }));
       }
     });
     return out;
@@ -544,7 +637,7 @@
       it = currentItem();
       if (!it) return null;
       if (state.custom && !it.covers.length) return { error: "Enter the marine rate for these goods in step 2." };
-      if (it.referral) return { error: `The tariff has no fixed rate for "${it.name}". ${it.note || "Refer it to the Central Rating Committee (IDRA)."} You can enter a rate with "Can't find it? Enter a rate manually".` };
+      if (it.referral) return { error: tx("The tariff has no fixed rate for \"{name}\". {note} You can enter a rate with \"Can't find it? Enter a rate manually\".", { name: it.name, note: tx(it.note || "Refer it to the Central Rating Committee (IDRA).") }) };
       if (si <= 0) return { error: "missing-si" };
       const cover = it.covers[state.coverIdx] || it.covers[0];
       itemName = it.name; group = it.group;
@@ -568,7 +661,7 @@
       });
 
       if (it.note) warnings.push(it.note);
-      if (cover.note && !/Schedule 1A/.test(cover.note)) warnings.push(`${coverName}: ${cover.note}.`);
+      if (cover.note && !/Schedule 1A/.test(cover.note)) warnings.push(tx("{cover}: {note}.", { cover: tx(coverName), note: tx(cover.note) }));
       if (it.reconstructed) warnings.push("This rate comes from a part of the source tariff that was damaged in the scan. Confirm it against the printed tariff before quoting.");
       if (/^import/.test(j.key)) excessWarnings(it.name).forEach((w) => warnings.push(w));
       if (it.id.startsWith("importWaterborne.bulkShipment")) {
@@ -607,12 +700,13 @@
     const vatPct = num("vatPct");
     const stamp = C.marineStampDuty(si);
     const { vat, total } = C.totalPayable(q.netPremium, vatPct, stamp);
+    // Results keep the English names; render and the quotation translate them (tx) when they show them.
     return {
       kind: j.kind, journey: j.label, itemName, group, coverName, coverClause,
       si, siBasis: siBasisText(), lines: q.lines, netPremium: q.netPremium, minApplied: !!q.minApplied,
       vatPct, vat, total, stamp, stampLabel: C.stampLabel(),
-      warnings: warnings.filter(Boolean), docs: docKeys(j, it, extras),
-      policyType: j.kind === "cargo" ? $("policyType").selectedOptions[0].textContent.split(":")[0] : (j.kind === "hull" ? $("hullPeriod").selectedOptions[0].textContent.split(" (")[0] : "Extension")
+      warnings: warnings.filter(Boolean).map((w) => tx(w)), docs: docKeys(j, it, extras),
+      policyType: j.kind === "cargo" ? $("policyType").selectedOptions[0].textContent.split(":")[0] : (j.kind === "hull" ? $("hullPeriod").selectedOptions[0].textContent.split(" (")[0] : tx("Extension"))
     };
   }
 
@@ -640,14 +734,14 @@
       $("resultsEmpty").classList.remove("hidden");
       $("resultsContent").classList.add("hidden");
       if (res && res.error && res.error !== "missing-si") {
-        $("resultsEmpty").innerHTML = `<p>${esc(res.error)}</p>`;
+        $("resultsEmpty").innerHTML = `<p>${esc(tx(res.error))}</p>`;
       } else {
         const fxMissing = currency() !== "BDT" && num("invoiceAmount") > 0 && !(num("fxRate") > 0);
         const todo = j.kind === "cargo"
           ? [[hasGoods(), "Choose what you are shipping (step 2)"], [si > 0, fxMissing ? "Enter the exchange rate (step 3)" : "Enter what the goods are worth (step 3)"]]
           : j.kind === "hull" ? [[true, "Describe the vessel (step 2)"], [si > 0, "Enter what the vessel is worth (step 3)"]]
           : [[num("shutOutOrigRate") > 0, "Enter the original policy rate (step 2)"], [si > 0, "Enter what the cargo is worth (step 3)"]];
-        $("resultsEmpty").innerHTML = `<p class="empty-lead">Your price will appear here.</p><ul class="todo-list">${todo.map(([done, t]) => `<li class="${done ? "done" : ""}">${done ? "✓" : "○"} ${esc(t)}</li>`).join("")}</ul><p class="muted">${j.kind === "cargo" ? "Step 4 picks the widest cover the tariff offers for your goods. Change it if you want something cheaper." : "Everything else starts on the most common answer."}</p>`;
+        $("resultsEmpty").innerHTML = `<p class="empty-lead">${esc(tx("Your price will appear here."))}</p><ul class="todo-list">${todo.map(([done, t]) => `<li class="${done ? "done" : ""}">${done ? "✓" : "○"} ${esc(tx(t))}</li>`).join("")}</ul><p class="muted">${esc(tx(j.kind === "cargo" ? "Step 4 picks the widest cover the tariff offers for your goods. Change it if you want something cheaper." : "Everything else starts on the most common answer."))}</p>`;
       }
       return;
     }
@@ -655,34 +749,36 @@
     $("resultsContent").classList.remove("hidden");
     $("breakdownTable").innerHTML = breakdownRowsHTML(res);
     $("totalPayable").textContent = fmtMoney(res.total);
-    $("totalSub").textContent = (res.kind === "hull" ? res.policyType : "For this shipment") + " · incl. VAT & stamp duty";
+    $("totalSub").textContent = tx("{what} · incl. VAT & stamp duty", { what: res.kind === "hull" ? res.policyType : tx("For this shipment") });
     const what = res.kind === "cargo" && state.chip !== null && !state.custom ? S.QUICK_PICKS[state.journey][state.chip].label : res.itemName;
-    $("assumptionLine").innerHTML = `Based on: <strong>${esc(what)}</strong>, ${esc(res.journey.toLowerCase())}, ${esc(res.coverName.replace(/^\w/, (c) => c.toLowerCase()))}, sum insured ${esc(fmtMoney0(res.si))}.`;
+    $("assumptionLine").innerHTML = tx("Based on: {what}, {journey}, {cover}, sum insured {si}.", {
+      what: `<strong>${esc(tx(what))}</strong>`, journey: esc(tx(res.journey).toLowerCase()),
+      cover: esc(tx(res.coverName).replace(/^\w/, (c) => c.toLowerCase())), si: esc(fmtMoney0(res.si)) });
 
     const wb = $("warningsBox");
     if (res.warnings.length) {
-      wb.innerHTML = `<strong>Good to know: conditions from the tariff</strong><ul>${res.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+      wb.innerHTML = `<strong>${esc(tx("Good to know: conditions from the tariff"))}</strong><ul>${res.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
       wb.classList.remove("hidden");
     } else wb.classList.add("hidden");
-    $("docsList").innerHTML = res.docs.map((d) => `<li>${esc(d)}</li>`).join("");
+    $("docsList").innerHTML = res.docs.map((d) => `<li>${esc(tx(d))}</li>`).join("");
   }
 
   function breakdownRowsHTML(res) {
-    let h = `<tr><th>Cover</th><th class="amount">Sum insured</th><th class="amount">Rate</th><th class="amount">Premium</th></tr>`;
+    let h = `<tr><th>${esc(tx("Cover"))}</th><th class="amount">${esc(tx("Sum insured"))}</th><th class="amount">${esc(tx("Rate"))}</th><th class="amount">${esc(tx("Premium"))}</th></tr>`;
     let lastSection = null;
     res.lines.forEach((l) => {
       if (l.section !== lastSection) {
-        h += `<tr class="section-head"><td colspan="4">${esc(l.section)}</td></tr>`;
+        h += `<tr class="section-head"><td colspan="4">${esc(tx(l.section))}</td></tr>`;
         lastSection = l.section;
       }
-      h += `<tr><td>${esc(l.peril)}${l.detail ? `<div class="muted" style="font-size:11.5px;color:var(--muted);">${esc(l.detail)}</div>` : ""}</td>
+      h += `<tr><td>${esc(tx(l.peril))}${l.detail ? `<div class="muted" style="font-size:11.5px;color:var(--muted);">${esc(tx(l.detail))}</div>` : ""}</td>
         <td class="amount">${l.basis !== null ? fmtMoney0(l.basis) : ""}</td>
         <td class="amount">${l.rate !== null ? fmtRate(l.rate) : ""}</td>
         <td class="amount">${l.premium < 0 ? "−" + fmtMoney(-l.premium) : fmtMoney(l.premium)}</td></tr>`;
     });
-    h += `<tr class="subtotal"><td colspan="3">Net premium</td><td class="amount">${fmtMoney(res.netPremium)}</td></tr>`;
-    h += `<tr><td colspan="3">VAT @ ${res.vatPct}% on net premium</td><td class="amount">${fmtMoney(res.vat)}</td></tr>`;
-    h += `<tr id="stampRow"><td colspan="3">${esc(res.stampLabel)}<div class="muted" style="font-size:11.5px;color:var(--muted);">Tk 20 up to Tk 1,00,000 sum insured, + Tk 10 per further Tk 1,00,000 or part. No VAT.</div></td><td class="amount">${fmtMoney(res.stamp)}</td></tr>`;
+    h += `<tr class="subtotal"><td colspan="3">${esc(tx("Net premium"))}</td><td class="amount">${fmtMoney(res.netPremium)}</td></tr>`;
+    h += `<tr><td colspan="3">${esc(tx("VAT @ {pct}% on net premium", { pct: res.vatPct }))}</td><td class="amount">${fmtMoney(res.vat)}</td></tr>`;
+    h += `<tr id="stampRow"><td colspan="3">${esc(tx(res.stampLabel))}<div class="muted" style="font-size:11.5px;color:var(--muted);">${esc(tx("Tk 20 up to Tk 1,00,000 sum insured, + Tk 10 per further Tk 1,00,000 or part. No VAT."))}</div></td><td class="amount">${fmtMoney(res.stamp)}</td></tr>`;
     return h;
   }
 
@@ -705,9 +801,9 @@
     const today = new Date();
     const validUntil = new Date(today.getTime() + 15 * 24 * 60 * 60 * 1000);
 
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Bimafy Marine Quotation ${ref}</title>
+    return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><title>${esc(tx("Bimafy Marine Quotation {ref}", { ref }))}</title>
 <style>
-  body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1c2a3a;margin:32px;font-size:13px;line-height:1.45}
+  body{font-family:-apple-system,"Segoe UI",Roboto,Arial,"Nirmala UI","Noto Sans Bengali","Vrinda",sans-serif;color:#1c2a3a;margin:32px;font-size:13px;line-height:1.45}
   .head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #17b8ad;padding-bottom:12px;margin-bottom:18px}
   .brand{display:flex;align-items:center;gap:10px}.brand-wordmark{font-weight:800;font-size:24px;letter-spacing:-.5px}
   h1{font-size:18px;color:#1c2f5e;margin:0}.meta{text-align:right;font-size:12px;color:#64748b}
@@ -722,25 +818,25 @@
   @media print{body{margin:14mm}}
 </style></head><body>
 <div class="head"><div class="brand">${brandLockupHTML("#1c2f5e", "#17b8ad", "#1c2f5e", "#17b8ad", 34)}</div>
-<div class="meta"><h1>Marine Insurance Quotation</h1>Ref: ${ref}<br>Date: ${fmtD(today)} · Valid until: ${fmtD(validUntil)}</div></div>
-<h2>Risk details</h2>
+<div class="meta"><h1>${esc(tx("Marine Insurance Quotation"))}</h1>${esc(tx("Ref: {ref}", { ref }))}<br>${esc(tx("Date: {date} · Valid until: {until}", { date: fmtD(today), until: fmtD(validUntil) }))}</div></div>
+<h2>${esc(tx("Risk details"))}</h2>
 <table class="kv">
-${insured ? `<tr><td>Insured</td><td>${esc(insured)}</td></tr>` : ""}
-<tr><td>Journey</td><td>${esc(res.journey)}</td></tr>
-${voyage ? `<tr><td>Voyage / route</td><td>${esc(voyage)}</td></tr>` : ""}
-<tr><td>${res.kind === "hull" ? "Vessel" : "Goods"}</td><td>${esc(res.itemName)}${res.group ? `<div class="sub">${esc(res.group)}</div>` : ""}</td></tr>
-${cargoDesc ? `<tr><td>Shipment</td><td>${esc(cargoDesc)}</td></tr>` : ""}
-<tr><td>Cover</td><td>${esc(res.coverName)}${res.coverClause ? `<div class="sub">${esc(res.coverClause)}</div>` : ""}</td></tr>
-<tr><td>Policy</td><td>${esc(res.policyType)}</td></tr>
-<tr><td>Sum insured</td><td><strong>${fmtMoney0(res.si)}</strong>${res.siBasis && /×|\+/.test(res.siBasis) ? `<div class="sub">${esc(res.siBasis)}</div>` : ""}</td></tr>
+${insured ? `<tr><td>${esc(tx("Insured"))}</td><td>${esc(insured)}</td></tr>` : ""}
+<tr><td>${esc(tx("Journey"))}</td><td>${esc(tx(res.journey))}</td></tr>
+${voyage ? `<tr><td>${esc(tx("Voyage / route"))}</td><td>${esc(voyage)}</td></tr>` : ""}
+<tr><td>${esc(tx(res.kind === "hull" ? "Vessel" : "Goods"))}</td><td>${esc(tx(res.itemName))}${res.group ? `<div class="sub">${esc(tx(res.group))}</div>` : ""}</td></tr>
+${cargoDesc ? `<tr><td>${esc(tx("Shipment"))}</td><td>${esc(cargoDesc)}</td></tr>` : ""}
+<tr><td>${esc(tx("Cover"))}</td><td>${esc(tx(res.coverName))}${res.coverClause ? `<div class="sub">${esc(res.coverClause)}</div>` : ""}</td></tr>
+<tr><td>${esc(tx("Policy"))}</td><td>${esc(res.policyType)}</td></tr>
+<tr><td>${esc(tx("Sum insured"))}</td><td><strong>${fmtMoney0(res.si)}</strong>${res.siBasis && /×|\+/.test(res.siBasis) ? `<div class="sub">${esc(res.siBasis)}</div>` : ""}</td></tr>
 </table>
-<h2>Premium</h2>
+<h2>${esc(tx("Premium"))}</h2>
 <table>${breakdownRowsHTML(res).replace(/class="section-head"/g, 'style="background:#f4f6f9;font-weight:600"')}
-<tr class="tot"><td colspan="3">Total payable</td><td class="r">${fmtMoney(res.total)}</td></tr></table>
-${res.warnings.length ? `<h2>Conditions &amp; notes</h2><ul>${res.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
-<h2>Documents required</h2><ul>${res.docs.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
-<div class="sign-row"><div class="sign-line">Authorized signature</div><div class="sign-line">Company seal</div></div>
-<p class="disc">This quotation is indicative and based on the rates of the Bangladesh Marine Tariff (effective 13.01.2020, IDRA). It is subject to underwriting acceptance, the declared shipment details, and all tariff warranties, excesses, conditions and exclusions. Valid for 15 days, or until the tariff is revised, whichever is earlier.${preparedBy ? ` Prepared by ${esc(preparedBy)}.` : ""}</p>
+<tr class="tot"><td colspan="3">${esc(tx("Total payable"))}</td><td class="r">${fmtMoney(res.total)}</td></tr></table>
+${res.warnings.length ? `<h2>${esc(tx("Conditions & notes"))}</h2><ul>${res.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+<h2>${esc(tx("Documents required"))}</h2><ul>${res.docs.map((d) => `<li>${esc(tx(d))}</li>`).join("")}</ul>
+<div class="sign-row"><div class="sign-line">${esc(tx("Authorized signature"))}</div><div class="sign-line">${esc(tx("Company seal"))}</div></div>
+<p class="disc">${esc(tx("This quotation is indicative and based on the rates of the Bangladesh Marine Tariff (effective 13.01.2020, IDRA). It is subject to underwriting acceptance, the declared shipment details, and all tariff warranties, excesses, conditions and exclusions. Valid for 15 days, or until the tariff is revised, whichever is earlier."))}${preparedBy ? " " + esc(tx("Prepared by {name}.", { name: preparedBy })) : ""}</p>
 </body></html>`.replace(/class="amount"/g, 'class="r"').replace(/<div class="muted"[^>]*>/g, '<div class="sub">');
   }
 
@@ -794,7 +890,8 @@ ${res.warnings.length ? `<h2>Conditions &amp; notes</h2><ul>${res.warnings.map((
   }
 
   // Exposed for testing in the console and tests/browser-tests.html
-  window.__marineCalc = { compute, quotationHTML, breakdownRowsHTML, sumInsured, state: () => state, setJourney, pickItem, items: currentItems };
+  window.__marineCalc = { compute, quotationHTML, breakdownRowsHTML, sumInsured, state: () => state, setJourney, pickItem, items: currentItems,
+    setLanguage, lang: () => lang, tx };
 
   document.addEventListener("DOMContentLoaded", init);
 })();

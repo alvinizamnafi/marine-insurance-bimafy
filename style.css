@@ -19,7 +19,7 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, "Nirmala UI", "Noto Sans Bengali", "Hind Siliguri", "Vrinda", sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.45;
@@ -424,3 +424,17 @@ body {
 @media (max-width: 520px) { .value-row { grid-template-columns: 1fr; } }
 .card-rate { font-size: 12px; font-weight: 600; color: var(--navy); }
 .docs-list li { font-size: 13px; }
+
+/* Language toggle (English / বাংলা) */
+.top-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.lang-toggle { display: inline-flex; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; overflow: hidden; }
+.lang-btn { background: transparent; color: #fff; border: 0; padding: 7px 12px; font-size: 13px; cursor: pointer; font-family: inherit; }
+.lang-btn + .lang-btn { border-left: 1px solid rgba(255,255,255,0.35); }
+.lang-btn:hover { background: rgba(255,255,255,0.1); }
+.lang-btn[aria-pressed="true"] { background: var(--teal); font-weight: 600; }
+.lang-btn:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+html[lang="bn"] body { line-height: 1.55; }
+@media (max-width: 600px) {
+  .topbar { flex-wrap: wrap; gap: 10px; }
+  .top-actions { width: 100%; justify-content: space-between; }
+}

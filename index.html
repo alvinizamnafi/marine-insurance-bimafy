@@ -4,37 +4,43 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Bimafy Marine Insurance Premium Calculator</title>
-<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="style.css?v=2" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" id="brandMark"></div>
       <div class="brand-text">
-        <div class="brand-name">Marine Insurance Calculator</div>
-        <div class="brand-sub">Get a marine insurance price in a few clicks. Based on the Bangladesh Marine Tariff (IDRA)</div>
+        <div class="brand-name" data-i18n>Marine Insurance Calculator</div>
+        <div class="brand-sub" data-i18n>Get a marine insurance price in a few clicks. Based on the Bangladesh Marine Tariff (IDRA)</div>
       </div>
     </div>
-    <button id="resetBtn" class="btn btn-ghost">Start over</button>
+    <div class="top-actions">
+      <div class="lang-toggle" role="group" aria-label="Language" data-i18n-aria>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="true" lang="en">English</button>
+        <button type="button" class="lang-btn" data-lang="bn" aria-pressed="false" lang="bn">বাংলা</button>
+      </div>
+      <button id="resetBtn" class="btn btn-ghost" data-i18n>Start over</button>
+    </div>
   </header>
 
   <main class="layout">
     <!-- ============================= INPUT PANEL ============================= -->
-    <section class="panel inputs" aria-label="Shipment details">
+    <section class="panel inputs" aria-label="Shipment details" data-i18n-aria>
 
       <!-- 1. Journey -->
       <div class="field-group step">
-        <div class="step-title"><span class="step-no">1</span><span>Where are the goods going?</span></div>
-        <div class="card-grid" id="journeyCards" role="radiogroup" aria-label="Journey"></div>
+        <div class="step-title"><span class="step-no">1</span><span data-i18n>Where are the goods going?</span></div>
+        <div class="card-grid" id="journeyCards" role="radiogroup" aria-label="Journey" data-i18n-aria></div>
         <div class="other-row">
-          <span class="field-label small">Something else:</span>
+          <span class="field-label small" data-i18n>Something else:</span>
           <div class="chip-grid" id="otherJourneys"></div>
         </div>
       </div>
 
       <!-- 2. What (cargo) -->
       <div class="field-group step" id="stepGoods">
-        <div class="step-title"><span class="step-no">2</span><label for="itemSearchInput">What are you shipping?</label></div>
+        <div class="step-title"><span class="step-no">2</span><label for="itemSearchInput" data-i18n>What are you shipping?</label></div>
         <div class="chip-grid" id="quickChips"></div>
         <div class="combo-wrap">
           <input id="itemSearchInput" class="field-control" type="text" placeholder="Or type to search, e.g. cement, frozen fish, mobile phones…" autocomplete="off" />
@@ -45,64 +51,64 @@
         <p id="itemNote" class="field-help"></p>
 
         <div id="customRateGroup" class="follow-up hidden">
-          <label class="field-label small" for="customRate">Marine rate (%), from the insurer or the Central Rating Committee</label>
-          <input id="customRate" class="field-control" type="number" min="0" step="0.001" placeholder="e.g. 0.45" />
-          <label class="field-label small" for="customName" style="margin-top:8px;">Describe the goods (for the quote)</label>
-          <input id="customName" class="field-control" type="text" placeholder="e.g. Solar inverters (special rate)" />
-          <p class="field-help">For goods the tariff doesn't list, or bulk cargo the tariff refers to the Rating Committee. Ask the insurer for the rate.</p>
+          <label class="field-label small" for="customRate" data-i18n>Marine rate (%), from the insurer or the Central Rating Committee</label>
+          <input id="customRate" class="field-control" type="number" min="0" step="0.001" placeholder="e.g. 0.45" data-i18n-ph />
+          <label class="field-label small" for="customName" style="margin-top:8px;" data-i18n>Describe the goods (for the quote)</label>
+          <input id="customName" class="field-control" type="text" placeholder="e.g. Solar inverters (special rate)" data-i18n-ph />
+          <p class="field-help" data-i18n>For goods the tariff doesn't list, or bulk cargo the tariff refers to the Rating Committee. Ask the insurer for the rate.</p>
         </div>
       </div>
 
       <!-- 2. Vessel (hull) -->
       <div class="field-group step hidden" id="stepHull">
-        <div class="step-title"><span class="step-no">2</span><span>Tell us about the vessel</span></div>
-        <div class="card-grid" id="hullConstrCards" role="radiogroup" aria-label="Vessel construction"></div>
+        <div class="step-title"><span class="step-no">2</span><span data-i18n>Tell us about the vessel</span></div>
+        <div class="card-grid" id="hullConstrCards" role="radiogroup" aria-label="Vessel construction" data-i18n-aria></div>
         <div id="hullSteel" class="hull-fields">
-          <label class="field-label small" for="hullSteelCat">Type of vessel</label>
+          <label class="field-label small" for="hullSteelCat" data-i18n>Type of vessel</label>
           <select id="hullSteelCat" class="field-control"></select>
-          <label class="field-label small" for="hullSteelAge">Age of the vessel</label>
+          <label class="field-label small" for="hullSteelAge" data-i18n>Age of the vessel</label>
           <select id="hullSteelAge" class="field-control"></select>
           <div id="hullExactAgeWrap" class="hidden">
-            <label class="field-label small" for="hullExactAge">Exact age (years)</label>
-            <input id="hullExactAge" class="field-control" type="number" min="31" max="45" step="1" placeholder="e.g. 33" />
+            <label class="field-label small" for="hullExactAge" data-i18n>Exact age (years)</label>
+            <input id="hullExactAge" class="field-control" type="number" min="31" max="45" step="1" placeholder="e.g. 33" data-i18n-ph />
           </div>
-          <label class="field-label small">Cover</label>
-          <div class="card-grid" id="hullCoverCards" role="radiogroup" aria-label="Hull cover"></div>
+          <label class="field-label small" data-i18n>Cover</label>
+          <div class="card-grid" id="hullCoverCards" role="radiogroup" aria-label="Hull cover" data-i18n-aria></div>
         </div>
         <div id="hullWood" class="hull-fields hidden">
-          <label class="field-label small" for="hullWoodCat">Engine</label>
+          <label class="field-label small" for="hullWoodCat" data-i18n>Engine</label>
           <select id="hullWoodCat" class="field-control"></select>
-          <label class="field-label small" for="hullWoodAge">Age of the vessel</label>
+          <label class="field-label small" for="hullWoodAge" data-i18n>Age of the vessel</label>
           <select id="hullWoodAge" class="field-control"></select>
-          <label class="field-label small" for="hullWoodValue">Value band</label>
+          <label class="field-label small" for="hullWoodValue" data-i18n>Value band</label>
           <select id="hullWoodValue" class="field-control"></select>
-          <p class="field-help">Wooden and fibreglass boats can only be insured for total loss (TLO).</p>
+          <p class="field-help" data-i18n>Wooden and fibreglass boats can only be insured for total loss (TLO).</p>
         </div>
         <details class="sub-details">
-          <summary>Click to set the policy period, claims history, fleet size or voyages to India</summary>
+          <summary data-i18n>Click to set the policy period, claims history, fleet size or voyages to India</summary>
           <div class="hull-fields">
-            <label class="field-label small" for="hullPeriod">Policy period</label>
+            <label class="field-label small" for="hullPeriod" data-i18n>Policy period</label>
             <select id="hullPeriod" class="field-control"></select>
             <div id="hullSteelExtras" class="hull-fields">
-              <label class="field-label small" for="hullClaimRatio">Last year's claims as % of premium (0 if none)</label>
+              <label class="field-label small" for="hullClaimRatio" data-i18n>Last year's claims as % of premium (0 if none)</label>
               <input id="hullClaimRatio" class="field-control" type="number" min="0" step="any" placeholder="0" />
-              <label class="field-label small" for="hullFleet">Number of vessels insured together (fleet discount from 5)</label>
+              <label class="field-label small" for="hullFleet" data-i18n>Number of vessels insured together (fleet discount from 5)</label>
               <input id="hullFleet" class="field-control" type="number" min="1" step="1" placeholder="1" />
             </div>
-            <label class="checkbox-row"><input type="checkbox" id="hullTrading" /><span>Voyages to West Bengal, Assam, Tripura, Meghalaya or Bihar <span class="opt-note">(+20%)</span></span></label>
+            <label class="checkbox-row"><input type="checkbox" id="hullTrading" /><span><span data-i18n>Voyages to West Bengal, Assam, Tripura, Meghalaya or Bihar</span> <span class="opt-note">(+20%)</span></span></label>
           </div>
         </details>
       </div>
 
       <!-- 2. Shut-out cargo -->
       <div class="field-group step hidden" id="stepShutOut">
-        <div class="step-title"><span class="step-no">2</span><span>What happened to the shipment?</span></div>
-        <div class="card-grid" id="shutOutCards" role="radiogroup" aria-label="Shut-out scenario"></div>
+        <div class="step-title"><span class="step-no">2</span><span data-i18n>What happened to the shipment?</span></div>
+        <div class="card-grid" id="shutOutCards" role="radiogroup" aria-label="Shut-out scenario" data-i18n-aria></div>
         <div class="hull-fields">
-          <label class="field-label small" for="shutOutOrigRate">Rate on the original policy (%)</label>
-          <input id="shutOutOrigRate" class="field-control" type="number" min="0" step="any" placeholder="e.g. 0.25" />
+          <label class="field-label small" for="shutOutOrigRate" data-i18n>Rate on the original policy (%)</label>
+          <input id="shutOutOrigRate" class="field-control" type="number" min="0" step="any" placeholder="e.g. 0.25" data-i18n-ph />
           <div id="shutOutPeriodsWrap" class="hidden">
-            <label class="field-label small" for="shutOutPeriods">How many 2-week periods in storage (or part of one)?</label>
+            <label class="field-label small" for="shutOutPeriods" data-i18n>How many 2-week periods in storage (or part of one)?</label>
             <input id="shutOutPeriods" class="field-control" type="number" min="1" step="1" value="1" />
           </div>
         </div>
@@ -117,18 +123,18 @@
             <input id="invoiceAmount" class="field-control money" type="text" placeholder="0" inputmode="decimal" autocomplete="off" />
           </div>
           <div class="value-currency">
-            <label class="field-label small" for="currencySelect">Currency</label>
+            <label class="field-label small" for="currencySelect" data-i18n>Currency</label>
             <select id="currencySelect" class="field-control"></select>
           </div>
         </div>
         <div id="fxRow" class="hidden" style="margin-top:8px;">
           <label class="field-label small" for="fxRate" id="fxLabel">Exchange rate (Tk per 1 USD)</label>
-          <input id="fxRate" class="field-control" type="number" min="0" step="any" placeholder="e.g. 122.00" />
-          <p class="field-help"><a href="https://www.bb.org.bd/en/index.php/econdata/exchangerate" target="_blank" rel="noopener">Check today's rate on the Bangladesh Bank website ↗</a></p>
+          <input id="fxRate" class="field-control" type="number" min="0" step="any" placeholder="e.g. 122.00" data-i18n-ph />
+          <p class="field-help"><a href="https://www.bb.org.bd/en/index.php/econdata/exchangerate" target="_blank" rel="noopener" data-i18n>Check today's rate on the Bangladesh Bank website ↗</a></p>
         </div>
-        <label id="upliftWrap" class="checkbox-row" style="margin-top:8px;"><input type="checkbox" id="chkUplift" /><span>Add 10% to the invoice value <span class="info" data-info="uplift"></span></span></label>
+        <label id="upliftWrap" class="checkbox-row" style="margin-top:8px;"><input type="checkbox" id="chkUplift" /><span><span data-i18n>Add 10% to the invoice value</span> <span class="info" data-info="uplift"></span></span></label>
         <div class="si-total" id="siTotalBox">
-          <span>Sum insured</span>
+          <span data-i18n>Sum insured</span>
           <strong id="siTotalAmount">Tk. 0</strong>
           <span class="si-words" id="siTotalWords"></span>
         </div>
@@ -136,31 +142,31 @@
 
       <!-- 4. Cover (cargo) -->
       <div class="field-group step" id="stepCover">
-        <div class="step-title"><span class="step-no">4</span><span>What should it be covered against?</span></div>
-        <div class="card-grid" id="coverCards" role="radiogroup" aria-label="Cover"></div>
+        <div class="step-title"><span class="step-no">4</span><span data-i18n>What should it be covered against?</span></div>
+        <div class="card-grid" id="coverCards" role="radiogroup" aria-label="Cover" data-i18n-aria></div>
         <p id="coverEmpty" class="field-help">Choose the goods in step 2 to see the covers the tariff offers for them.</p>
         <p id="periodNote" class="field-help"></p>
 
         <details id="extrasDetails" class="sub-details">
-          <summary>Click to add war &amp; strikes cover, extra days of cover, or ship details</summary>
+          <summary data-i18n>Click to add war &amp; strikes cover, extra days of cover, or ship details</summary>
 
           <div class="peril-card" id="warCard">
-            <div class="checkbox-row"><input type="checkbox" id="chkWar" /><label for="chkWar"><strong>War, strikes, riot &amp; civil commotion</strong></label><span class="info" data-info="war"></span></div>
+            <div class="checkbox-row"><input type="checkbox" id="chkWar" /><label for="chkWar"><strong data-i18n>War, strikes, riot &amp; civil commotion</strong></label><span class="info" data-info="war"></span></div>
             <div id="warOpts" class="peril-opts hidden">
-              <label class="field-label small" for="warRate">War &amp; SRCC rate (%), confirm with the insurer for the route</label>
+              <label class="field-label small" for="warRate" data-i18n>War &amp; SRCC rate (%), confirm with the insurer for the route</label>
               <input id="warRate" class="field-control" type="number" min="0" step="0.001" />
             </div>
           </div>
 
           <div class="peril-card" id="extensionCard">
-            <div class="checkbox-row"><label for="extensionSelect"><strong>Extra days of cover</strong></label><span class="info" data-info="extension"></span></div>
+            <div class="checkbox-row"><label for="extensionSelect"><strong data-i18n>Extra days of cover</strong></label><span class="info" data-info="extension"></span></div>
             <select id="extensionSelect" class="field-control"></select>
           </div>
 
           <div class="peril-card" id="shipCard">
-            <div class="field-label small" style="margin-bottom:2px;">The ship</div>
-            <div class="checkbox-row"><input type="checkbox" id="chkOnDeck" /><label for="chkOnDeck">Goods travel on the open deck, not in a container or the hold <span class="opt-note">(double rate)</span></label><span class="info" data-info="onDeck"></span></div>
-            <label class="field-label small" for="vesselAge" style="margin-top:4px;">Age of the ship <span class="info" data-info="vessel"></span></label>
+            <div class="field-label small" style="margin-bottom:2px;" data-i18n>The ship</div>
+            <div class="checkbox-row"><input type="checkbox" id="chkOnDeck" /><label for="chkOnDeck"><span data-i18n>Goods travel on the open deck, not in a container or the hold</span> <span class="opt-note" data-i18n>(double rate)</span></label><span class="info" data-info="onDeck"></span></div>
+            <label class="field-label small" for="vesselAge" style="margin-top:4px;"><span data-i18n>Age of the ship</span> <span class="info" data-info="vessel"></span></label>
             <select id="vesselAge" class="field-control"></select>
           </div>
         </details>
@@ -168,61 +174,61 @@
 
       <!-- Advanced -->
       <details class="field-group advanced" id="advancedDetails">
-        <summary>More options: quote details, policy type, invoice viewer, VAT</summary>
+        <summary data-i18n>More options: quote details, policy type, invoice viewer, VAT</summary>
 
         <div class="adv-section">
-          <div class="field-label">Quotation details (shown on the printed quote)</div>
+          <div class="field-label" data-i18n>Quotation details (shown on the printed quote)</div>
           <div class="quote-meta-fields">
             <div>
-              <label class="field-label small" for="quoteInsuredName">Insured / client name</label>
-              <input id="quoteInsuredName" class="field-control" type="text" placeholder="e.g. ABC Trading Ltd." />
+              <label class="field-label small" for="quoteInsuredName" data-i18n>Insured / client name</label>
+              <input id="quoteInsuredName" class="field-control" type="text" placeholder="e.g. ABC Trading Ltd." data-i18n-ph />
             </div>
             <div>
-              <label class="field-label small" for="quoteCargoDesc">Shipment description</label>
-              <input id="quoteCargoDesc" class="field-control" type="text" placeholder="e.g. 2 x 40ft containers of textile machinery" />
+              <label class="field-label small" for="quoteCargoDesc" data-i18n>Shipment description</label>
+              <input id="quoteCargoDesc" class="field-control" type="text" placeholder="e.g. 2 x 40ft containers of textile machinery" data-i18n-ph />
             </div>
             <div>
-              <label class="field-label small" for="quoteVoyage">Voyage / route</label>
-              <input id="quoteVoyage" class="field-control" type="text" placeholder="e.g. Shanghai to Chattogram to Gazipur" />
+              <label class="field-label small" for="quoteVoyage" data-i18n>Voyage / route</label>
+              <input id="quoteVoyage" class="field-control" type="text" placeholder="e.g. Shanghai to Chattogram to Gazipur" data-i18n-ph />
             </div>
             <div>
-              <label class="field-label small" for="quotePreparedBy">Prepared by</label>
-              <input id="quotePreparedBy" class="field-control" type="text" placeholder="Your name" />
+              <label class="field-label small" for="quotePreparedBy" data-i18n>Prepared by</label>
+              <input id="quotePreparedBy" class="field-control" type="text" placeholder="Your name" data-i18n-ph />
             </div>
           </div>
         </div>
 
         <div class="adv-section" id="policyTypeSection">
-          <label class="field-label" for="policyType">Policy type</label>
+          <label class="field-label" for="policyType" data-i18n>Policy type</label>
           <select id="policyType" class="field-control">
-            <option value="specific">Single shipment (specific policy): minimum premium Tk 500</option>
-            <option value="declaration">Declaration under an open policy: minimum premium Tk 100</option>
+            <option value="specific" data-i18n>Single shipment (specific policy): minimum premium Tk 500</option>
+            <option value="declaration" data-i18n>Declaration under an open policy: minimum premium Tk 100</option>
           </select>
         </div>
 
         <div class="adv-section">
-          <div class="field-label">Proforma invoice <span class="opt-note">(view it here while you type the value)</span></div>
+          <div class="field-label"><span data-i18n>Proforma invoice</span> <span class="opt-note" data-i18n>(view it here while you type the value)</span></div>
           <input id="invoiceUpload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" />
-          <p class="field-help">Nothing is uploaded anywhere. The file stays on this computer and is only shown in your browser. Read the total off it and type it into step 3.</p>
+          <p class="field-help" data-i18n>Nothing is uploaded anywhere. The file stays on this computer and is only shown in your browser. Read the total off it and type it into step 3.</p>
           <div id="invoicePreviewWrap" class="invoice-preview hidden">
             <div class="invoice-preview-bar">
               <span id="invoiceFileName"></span>
-              <button type="button" id="invoiceRemoveBtn" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;">Remove</button>
+              <button type="button" id="invoiceRemoveBtn" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" data-i18n>Remove</button>
             </div>
             <div id="invoicePreviewBody"></div>
           </div>
         </div>
 
         <div class="adv-section">
-          <div class="field-label">VAT &amp; stamp duty</div>
+          <div class="field-label" data-i18n>VAT &amp; stamp duty</div>
           <div class="tax-row">
             <div>
-              <label class="field-label small" for="vatPct">VAT % (on net premium)</label>
+              <label class="field-label small" for="vatPct" data-i18n>VAT % (on net premium)</label>
               <input id="vatPct" class="field-control" type="number" min="0" step="0.01" />
             </div>
             <div>
-              <label class="field-label small">Stamp duty</label>
-              <p class="field-help" style="margin-top:6px;">Tk 20 up to Tk 1,00,000 sum insured, plus Tk 10 for every further Tk 1,00,000 or part. Added to the total payable; no VAT on it.</p>
+              <label class="field-label small" data-i18n>Stamp duty</label>
+              <p class="field-help" style="margin-top:6px;" data-i18n>Tk 20 up to Tk 1,00,000 sum insured, plus Tk 10 for every further Tk 1,00,000 or part. Added to the total payable; no VAT on it.</p>
             </div>
           </div>
         </div>
@@ -230,13 +236,13 @@
     </section>
 
     <!-- ============================= RESULTS PANEL ============================= -->
-    <section class="panel results" id="resultsPanel" aria-label="Premium calculation results">
+    <section class="panel results" id="resultsPanel" aria-label="Premium calculation results" data-i18n-aria>
       <div id="resultsEmpty" class="empty-state"></div>
 
       <div id="resultsContent" class="hidden">
         <div class="total-box">
           <div>
-            <span>Total payable</span>
+            <span data-i18n>Total payable</span>
             <div class="total-sub" id="totalSub"></div>
           </div>
           <strong id="totalPayable">Tk. 0</strong>
@@ -244,24 +250,24 @@
         <p id="assumptionLine" class="assumption-line"></p>
 
         <div class="quote-actions">
-          <button id="printQuoteBtn" class="btn btn-primary" type="button">🖨 Print / Save Quotation as PDF</button>
-          <button id="downloadQuoteBtn" class="btn btn-secondary" type="button">⬇ Download Quotation (.html)</button>
+          <button id="printQuoteBtn" class="btn btn-primary" type="button" data-i18n>🖨 Print / Save Quotation as PDF</button>
+          <button id="downloadQuoteBtn" class="btn btn-secondary" type="button" data-i18n>⬇ Download Quotation (.html)</button>
         </div>
 
-        <h2 class="results-title">How the price is worked out</h2>
+        <h2 class="results-title" data-i18n>How the price is worked out</h2>
         <div class="table-scroll"><table class="breakdown-table" id="breakdownTable"></table></div>
 
         <div id="warningsBox" class="warnings-box hidden"></div>
 
-        <h2 class="results-title">Documents usually needed</h2>
+        <h2 class="results-title" data-i18n>Documents usually needed</h2>
         <ul class="docs-list" id="docsList"></ul>
 
-        <p class="disclaimer">This is an indicative price using the rates of the IDRA Bangladesh Marine Tariff. The insurer confirms the final premium after checking the shipment. Tariff warranties, excesses and conditions apply.</p>
+        <p class="disclaimer" data-i18n>This is an indicative price using the rates of the IDRA Bangladesh Marine Tariff. The insurer confirms the final premium after checking the shipment. Tariff warranties, excesses and conditions apply.</p>
       </div>
     </section>
   </main>
 
-  <a href="#resultsPanel" id="mobileTotalBar" class="mobile-total hidden"><span>Total payable</span><strong id="mobileTotal"></strong><span class="mobile-total-link">See details ↓</span></a>
+  <a href="#resultsPanel" id="mobileTotalBar" class="mobile-total hidden"><span data-i18n>Total payable</span><strong id="mobileTotal"></strong><span class="mobile-total-link" data-i18n>See details ↓</span></a>
 
   <div id="infoTip" class="info-tip hidden" role="tooltip"></div>
 
@@ -269,9 +275,11 @@
     <span id="tariffMeta"></span>
   </footer>
 
-<script src="lib/marine-core.js"></script>
-<script src="data/tariff-data.js"></script>
-<script src="data/simple-mode-data.js"></script>
-<script src="app.js"></script>
+<script src="lib/marine-core.js?v=2"></script>
+<script src="lib/i18n.js?v=2"></script>
+<script src="data/tariff-data.js?v=2"></script>
+<script src="data/simple-mode-data.js?v=2"></script>
+<script src="data/i18n-bn.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

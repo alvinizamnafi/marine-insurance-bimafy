@@ -18,7 +18,7 @@
 <p>Loads the real calculator below, fills it in and checks the results. Serve the calculator folder over http (e.g. <code>python -m http.server</code>) and open <code>/tests/browser-tests.html</code>.</p>
 <div id="summary">Running…</div>
 <ul id="results"></ul>
-<iframe id="app" src="../index.html"></iframe>
+<iframe id="app"></iframe>
 
 <script>
 (function () {
@@ -108,6 +108,47 @@
     setValue("invoiceAmount", "");
     check("Empty sum insured: no price shown", $("resultsContent").classList.contains("hidden"), "");
 
+    // ---- Bengali version ----
+    const bnText = (s) => /[\u0980-\u09FF]/.test(s);
+    check("Opens in English by default", M.lang() === "en" && d.documentElement.lang === "en", M.lang());
+    // Garments, BGMEA member, USD with war and an extension: then switch language mid-way
+    d.querySelectorAll("#quickChips .chip")[1].click();
+    d.querySelectorAll("#followUp .option-btn")[0].click();
+    setValue("currencySelect", "USD"); setValue("invoiceAmount", "50000"); setValue("fxRate", "122"); setCheck("chkUplift", true);
+    setCheck("chkWar", true); setValue("extensionSelect", "1");
+    const before = M.compute();
+    const beforeShown = shownTotal();
+    d.querySelector('.lang-btn[data-lang="bn"]').click();
+    const after = M.compute();
+    check("বাংলা: same total as in English", Math.abs(after.total - before.total) < 1e-9 && Math.abs(shownTotal() - beforeShown) < 0.01, `${before.total} vs ${after.total}`);
+    check("বাংলা: same breakdown amounts", JSON.stringify(after.lines.map((l) => l.premium)) === JSON.stringify(before.lines.map((l) => l.premium)), "");
+    check("বাংলা: answers kept (garments, BGMEA, USD, war, +15 days)",
+      M.state().chip === 1 && d.querySelector("#followUp .option-btn.selected") && $("currencySelect").value === "USD" && $("chkWar").checked && $("extensionSelect").value === "1", "");
+    check("বাংলা: page language and toggle state", d.documentElement.lang === "bn" && d.querySelector('.lang-btn[data-lang="bn"]').getAttribute("aria-pressed") === "true", "");
+    const untranslated = Array.from(d.querySelectorAll("[data-i18n]")).filter((el) => !bnText(el.textContent)).map((el) => el.textContent);
+    check("বাংলা: every fixed label is in Bengali", untranslated.length === 0, untranslated.slice(0, 3).join(" | "));
+    const ids = ["journeyCards", "quickChips", "followUp", "coverCards", "totalSub", "resultsContent", "periodNote", "fxLabel", "valueTitle", "amountLabel"];
+    check("বাংলা: journeys, chips, follow-up, covers and results are in Bengali", ids.every((id) => bnText($(id).textContent)), ids.filter((id) => !bnText($(id).textContent)).join(", "));
+    check("বাংলা: numbers stay in 0-9", !/[০-৯]/.test(d.body.innerText), "");
+    check("বাংলা: sum insured in words", /লাখ/.test($("siTotalWords").textContent) && /টাকা/.test($("siTotalWords").textContent), $("siTotalWords").textContent);
+    check("বাংলা: breakdown shows net premium, VAT and stamp duty in Bengali", /নিট প্রিমিয়াম/.test($("breakdownTable").textContent) && /ভ্যাট/.test($("breakdownTable").textContent) && /স্ট্যাম্প ডিউটি/.test($("stampRow").textContent), "");
+    const qbn = new DOMParser().parseFromString(M.quotationHTML(after), "text/html");
+    check("বাংলা: quotation is in Bengali with the same total", qbn.documentElement.lang === "bn" && /মোট প্রদেয়/.test(qbn.body.textContent) && qbn.querySelector(".tot .r").textContent === $("totalPayable").textContent, qbn.querySelector(".tot .r").textContent);
+    let choice = null; try { choice = w.sessionStorage.getItem("bimafyMarineLang"); } catch (e) { /* ignore */ }
+    check("বাংলা: choice remembered for this visit (Start over keeps it)", choice === "bn", choice);
+    // Bengali search word
+    const input = $("itemSearchInput"); input.value = "সিমেন্ট"; fire(input, "input");
+    check("বাংলা: searching \"সিমেন্ট\" finds cement", Array.from(d.querySelectorAll("#itemSearchDropdown .combo-option")).some((o) => /cement/i.test(o.textContent)), "");
+    input.value = ""; d.body.click();
+    // Hull in Bengali
+    M.setJourney("hull"); setValue("currencySelect", "BDT"); setValue("invoiceAmount", "10000000");
+    check("বাংলা: hull price is the same (Tk 1,58,000)", Math.abs(M.compute().netPremium - 158000) < 1e-6 && bnText($("breakdownTable").textContent) && bnText($("hullSteelCat").selectedOptions[0].textContent), "");
+    // Back to English
+    d.querySelector('.lang-btn[data-lang="en"]').click();
+    check("English again: labels and breakdown back in English", d.documentElement.lang === "en" && /Net premium/.test($("breakdownTable").textContent) && !bnText($("stepHull").textContent), "");
+    setCheck("chkWar", false);
+    M.setJourney("importSea");
+
     const ul = document.getElementById("results");
     results.forEach((t) => {
       const li = document.createElement("li");
@@ -122,7 +163,11 @@
     window.__testResults = { total: results.length, failed, results };
   }
 
-  document.getElementById("app").addEventListener("load", () => setTimeout(run, 300));
+  // Start from a first visit: no language chosen yet in this tab
+  try { sessionStorage.removeItem("bimafyMarineLang"); } catch (e) { /* storage blocked */ }
+  const frame = document.getElementById("app");
+  frame.addEventListener("load", () => setTimeout(run, 300));
+  frame.src = "../index.html";
 })();
 </script>
 </body>

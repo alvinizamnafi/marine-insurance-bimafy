@@ -20,7 +20,17 @@ The results show the total, how it is worked out, conditions from the tariff, an
 - `data/tariff-data.js`: all tariff rates (as a JS object, so double-clicking works without a server). Edit rates here. `data/tariff-data.json` is a reference copy that the page does not load; keep it in step if you edit rates.
 - `data/simple-mode-data.js`: the plain-language layer: journeys and which tariff schedules price each one, quick-pick buttons and follow-up questions, search synonyms, currencies, (i) texts
 - `lib/marine-core.js`: all the rating maths (item lists, cover names, cargo / hull / shut-out premium, minimum premium, stamp duty, totals). Shared by the page and the tests
-- `tests/`: `node --test "tests/*.test.js"` for the rating core; open `tests/browser-tests.html` over http for the page and quotation checks
+- `data/i18n-bn.js`: the Bengali (বাংলা) text: English text on the left, Bengali on the right. Fix a translation here
+- `lib/i18n.js`: looks texts up in `data/i18n-bn.js`; anything without an entry shows in English
+- `tests/`: `node --test "tests/*.test.js"` for the rating core and the Bengali coverage; open `tests/browser-tests.html` over http for the page, both languages and the quotation
+
+## English and বাংলা
+The **English | বাংলা** switch at the top right shows the whole calculator in Bengali: questions, buttons, covers, the price breakdown, conditions, documents and the printed quotation. Prices and numbers are identical in both, and numbers stay in 0-9 digits.
+- Every visit opens in English. The choice then lasts until the browser tab is closed, so "Start over" keeps it.
+- A link that opens straight in Bengali: add `?lang=bn` to the address, e.g. `https://<github-user>.github.io/<repository-name>/?lang=bn`.
+- Stays in English on purpose: the official tariff item names (e.g. "Machinery, spare parts & accessories…"), clause codes (ICC-A, TPND), "Tk." and the quotation dates. Typing Bengali words in the search box works (সিমেন্ট, চাল, মোবাইল…).
+- After changing any text on the page, run `node --test "tests/*.test.js"`: it lists any English text that has no Bengali entry yet.
+- After changing any file, raise the `?v=2` number on the links at the bottom of `index.html` (and on `style.css` at the top) so visitors' browsers fetch the new files.
 
 ## How the premium is built
 | Part | Rate source | Applied on |
